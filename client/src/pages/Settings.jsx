@@ -1,0 +1,48 @@
+import { useEffect, useState } from 'react';
+import { Save, Pause, Play } from 'lucide-react';
+import { api } from '../lib/api.js';
+import { useApi, useAction } from '../lib/hooks.js';
+import { PageHeader, Panel, Field, Button, ErrorBanner, Loading, inputCls } from '../components/ui.jsx';
+
+const PATHS = [
+  ['blender', 'Blender executable', 'e.g. C:\\Program Files\\Blender Foundation\\Blender 4.2\\blender.exe. Blank: auto-detect.'],
+  ['blenderPython', 'Python with bpy module (alternative)', 'Used instead of Blender when set (pip install bpy).'],
+  ['robloxStudio', 'Roblox Studio executable', 'Blank: auto-detect under %LOCALAPPDATA%\\Roblox\\Versions.'],
+  ['rojo', 'Rojo', 'Blank: use PATH.'], ['selene', 'Selene', 'Blank: use PATH.'], ['stylua', 'StyLua', 'Blank: use PATH.'],
+];
+
+export default function Settings() {
+  const { data, error, loading, refresh } = useApi('/settings');
+  const engine = useApi('/engine');
+  const [f, setF] = useState(null);
+  const save = useAction();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { if (data) setF(structuredClone(data)); }, [data]);
+  if (loading || !f) return <Loading />;
+  const setPath = (k) => (e) => setF((s) => ({ ...s, paths: { ...s.paths, [k]: e.target.value } }));
+  return (
+    <>
+      <PageHeader title="Settings" subtitle={engine.data ? `Data root: ${engine.data.dataRoot}` : ''} />
+      <div className="grid max-w-5xl grid-cols-1 gap-4 p-6 lg:grid-cols-2">
+        <Panel title="Tool paths">
+          <div className="space-y-3">{PATHS.map(([k, label, hint]) => <Field key={k} label={label} hint={hint}><input className={`${inputCls} font-mono`} value={f.paths?.[k] ?? ''} onChange={setPath(k)} /></Field>)}</div>
+        </Panel>
+        <div className="space-y-4">
+          <Panel title="Agents">
+            <div className="space-y-3">
+              <Field label="Permission mode" hint="acceptEdits lets agents edit files inside the project; Bash is limited to the per-role allowlist."><select className={inputCls} value={f.agents?.permissionMode ?? 'acceptEdits'} onChange={(e) => setF((s) => ({ ...s, agents: { ...s.agents, permissionMode: e.target.value } }))}><option value="acceptEdits">acceptEdits</option><option value="default">default (edits need pre-approval)</option><option value="plan">plan (read-only)</option></select></Field>
+              <Field label="Default model" hint="Optional; passed to claude --model"><input className={inputCls} value={f.agents?.model ?? ''} onChange={(e) => setF((s) => ({ ...s, agents: { ...s.agents, model: e.target.value || undefined } }))} /></Field>
+            </div>
+          </Panel>
+          <Panel title="Engine">
+            <p className="mb-2 text-xs text-neutral-400">{engine.data?.paused ? 'Paused: no new tasks start.' : 'Running.'} {engine.data?.running ?? 0} task(s) executing.</p>
+            <Button icon={engine.data?.paused ? Play : Pause} busy={save.busy} onClick={() => save.run(async () => { await api(`/engine/${engine.data?.paused ? 'resume' : 'pause'}`, { method: 'POST' }); engine.refresh(); refresh(); })}>{engine.data?.paused ? 'Resume engine' : 'Pause engine'}</Button>
+          </Panel>
+          <ErrorBanner error={error ?? save.error} onClose={save.clearError} />
+          <Button variant="primary" icon={Save} busy={save.busy} onClick={() => save.run(async () => { const paths = Object.fromEntries(Object.entries(f.paths ?? {}).map(([k, v]) => [k, v.trim()])); await api('/settings', { method: 'PUT', body: { paths, agents: f.agents } }); setSaved(true); refresh(); })}>Save settings</Button>
+          {saved && <p className="text-xs text-green-400">Saved. Run diagnostics on the Integrations page to re-detect tools.</p>}
+        </div>
+      </div>
+    </>
+  );
+}

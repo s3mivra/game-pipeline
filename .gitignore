@@ -1,0 +1,9 @@
+node_modules/
+client/dist/
+desktop/dist/
+*.log
+.env
+.env.*
+!.env.example
+__pycache__/
+*.blend1

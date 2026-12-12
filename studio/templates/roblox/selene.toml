@@ -1,0 +1,9 @@
+# Offline standard library: Luau builtins + Roblox globals (no API-dump download needed).
+# For full Roblox API linting run `selene generate-roblox-std` and set std = "roblox".
+std = "semivra"
+exclude = ["tests/*"]
+
+[lints]
+global_usage = "deny"
+unused_variable = "warn"
+shadowing = "warn"

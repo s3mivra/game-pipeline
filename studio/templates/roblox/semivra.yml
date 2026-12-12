@@ -1,0 +1,36 @@
+---
+base: luau
+name: semivra
+globals:
+  game: { any: true }
+  workspace: { any: true }
+  script: { any: true }
+  plugin: { any: true }
+  shared: { any: true }
+  task: { any: true }
+  Enum: { any: true }
+  Instance: { any: true }
+  Vector3: { any: true }
+  Vector2: { any: true }
+  CFrame: { any: true }
+  Color3: { any: true }
+  BrickColor: { any: true }
+  UDim: { any: true }
+  UDim2: { any: true }
+  TweenInfo: { any: true }
+  Ray: { any: true }
+  RaycastParams: { any: true }
+  NumberRange: { any: true }
+  NumberSequence: { any: true }
+  ColorSequence: { any: true }
+  Region3: { any: true }
+  PhysicalProperties: { any: true }
+  DateTime: { any: true }
+  typeof: { any: true }
+  tick: { any: true }
+  time: { any: true }
+  wait: { any: true }
+  warn: { any: true }
+  delay: { any: true }
+  spawn: { any: true }
+  elapsedTime: { any: true }

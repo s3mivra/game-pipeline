@@ -1,0 +1,21 @@
+{
+  "name": "@semivra/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "dev.semivra.studio",
+    "productName": "Semivra Game Studio",
+    "files": ["main.cjs", "preload.cjs"],
+    "extraResources": [
+      { "from": "../server", "to": "server", "filter": ["**/*", "!test/**"] },
+      { "from": "../client/dist", "to": "client/dist" },
+      { "from": "../studio", "to": "studio" }
+    ],
+    "win": { "target": "nsis" }
+  }
+}
