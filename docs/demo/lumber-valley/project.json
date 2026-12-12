@@ -1,0 +1,19 @@
+{
+  "name": "Lumber Valley",
+  "concept": "A cozy low-poly village where players chop trees for wood, sell wood for coins, buy better axes, and unlock new forest zones. Short sessions, friendly co-op.",
+  "genre": "Simulator",
+  "platform": "roblox",
+  "template": "simulator",
+  "visualStyle": "Low-poly stylized, flat shading, simple geometry, consistent palette, minimal textures",
+  "mechanics": [
+    "Chop trees for wood",
+    "Sell wood at the market for coins",
+    "Buy axe upgrades that increase wood per chop",
+    "Unlock new forest zones with coins"
+  ],
+  "multiplayer": {
+    "mode": "coop",
+    "maxPlayers": 12
+  },
+  "targetAudience": "Ages 9-15, casual"
+}

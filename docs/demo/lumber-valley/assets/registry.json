@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-12-12T12:21:50.304Z",
+  "task": "generate-assets",
+  "assets": [
+    {
+      "assetId": "tree-oak-074e5017",
+      "name": "tree_oak",
+      "version": 1,
+      "reused": false,
+      "triCount": 40,
+      "dimensions": {
+        "x": 1.8181,
+        "y": 1.8355,
+        "z": 3.6131
+      },
+      "files": [
+        "assets/export/tree-oak.obj",
+        "assets/export/tree-oak.fbx",
+        "assets/preview/tree-oak_preview.png"
+      ]
+    },
+    {
+      "assetId": "tree-birch-9bc3189e",
+      "name": "tree_birch",
+      "version": 1,
+      "reused": false,
+      "triCount": 40,
+      "dimensions": {
+        "x": 1.992,
+        "y": 2.0671,
+        "z": 3.6983
+      },
+      "files": [
+        "assets/export/tree-birch.obj",
+        "assets/export/tree-birch.fbx",
+        "assets/preview/tree-birch_preview.png"
+      ]
+    },
+    {
+      "assetId": "tree-pine-221368af",
+      "name": "tree_pine",
+      "version": 1,
+      "reused": false,
+      "triCount": 56,
+      "dimensions": {
+        "x": 2.5348,
+        "y": 2.4713,
+        "z": 4.1
+      },
+      "files": [
+        "assets/export/tree-pine.obj",
+        "assets/export/tree-pine.fbx",
+        "assets/preview/tree-pine_preview.png"
+      ]
+    },
+    {
+      "assetId": "tree-maple-6a6e1281",
+      "name": "tree_maple",
+      "version": 1,
+      "reused": false,
+      "triCount": 40,
+      "dimensions": {
+        "x": 1.867,
+        "y": 1.8857,
+        "z": 3.6085
+      },
+      "files": [
+        "assets/export/tree-maple.obj",
+        "assets/export/tree-maple.fbx",
+        "assets/preview/tree-maple_preview.png"
+      ]
+    },
+    {
+      "assetId": "house-cottage-a-6a438bd3",
+      "name": "house_cottage_a",
+      "version": 1,
+      "reused": false,
+      "triCount": 68,
+      "dimensions": {
+        "x": 5.1,
+        "y": 4.6,
+        "z": 5
+      },
+      "files": [
+        "assets/export/house-cottage-a.obj",
+        "assets/export/house-cottage-a.fbx",
+        "assets/preview/house-cottage-a_preview.png"
+      ]
+    },
+    {
+      "assetId": "rock-medium-4b5142e7",
+      "name": "rock_medium",
+      "version": 1,
+      "reused": false,
+      "triCount": 20,
+      "dimensions": {
+        "x": 2.4555,
+        "y": 1.582,
+        "z": 1.4726
+      },
+      "files": [
+        "assets/export/rock-medium.obj",
+        "assets/export/rock-medium.fbx",
+        "assets/preview/rock-medium_preview.png"
+      ]
+    },
+    {
+      "assetId": "bush-round-e6ff66f0",
+      "name": "bush_round",
+      "version": 1,
+      "reused": false,
+      "triCount": 60,
+      "dimensions": {
+        "x": 2.4088,
+        "y": 2.5138,
+        "z": 1.7546
+      },
+      "files": [
+        "assets/export/bush-round.obj",
+        "assets/export/bush-round.fbx",
+        "assets/preview/bush-round_preview.png"
+      ]
+    },
+    {
+      "assetId": "crate-wood-b6b9d6ee",
+      "name": "crate_wood",
+      "version": 1,
+      "reused": false,
+      "triCount": 36,
+      "dimensions": {
+        "x": 1.12,
+        "y": 1.12,
+        "z": 1.1
+      },
+      "files": [
+        "assets/export/crate-wood.obj",
+        "assets/export/crate-wood.fbx",
+        "assets/preview/crate-wood_preview.png"
+      ]
+    },
+    {
+      "assetId": "fence-straight-a3b89dac",
+      "name": "fence_straight",
+      "version": 1,
+      "reused": false,
+      "triCount": 48,
+      "dimensions": {
+        "x": 2.36,
+        "y": 0.12,
+        "z": 1
+      },
+      "files": [
+        "assets/export/fence-straight.obj",
+        "assets/export/fence-straight.fbx",
+        "assets/preview/fence-straight_preview.png"
+      ]
+    },
+    {
+      "assetId": "lamp-post-3f080380",
+      "name": "lamp_post",
+      "version": 1,
+      "reused": false,
+      "triCount": 66,
+      "dimensions": {
+        "x": 0.5,
+        "y": 0.5,
+        "z": 4.045
+      },
+      "files": [
+        "assets/export/lamp-post.obj",
+        "assets/export/lamp-post.fbx",
+        "assets/preview/lamp-post_preview.png"
+      ]
+    }
+  ]
+}

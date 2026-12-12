@@ -1,0 +1,29 @@
+{
+  "name": "SemivraGame",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "RequestChop": { "$className": "RemoteEvent" },
+        "RequestSell": { "$className": "RemoteEvent" },
+        "RequestBuyAxe": { "$className": "RemoteEvent" },
+        "RequestBuyBackpack": { "$className": "RemoteEvent" },
+        "RequestUnlockZone": { "$className": "RemoteEvent" },
+        "RequestTeleportHome": { "$className": "RemoteEvent" },
+        "SetTitle": { "$className": "RemoteEvent" },
+        "TutorialDone": { "$className": "RemoteEvent" },
+        "StateUpdate": { "$className": "RemoteEvent" },
+        "TreeChopped": { "$className": "RemoteEvent" },
+        "TreeFelled": { "$className": "RemoteEvent" },
+        "TreeRespawned": { "$className": "RemoteEvent" },
+        "Notify": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } },
+    "ServerStorage": { "Assets": { "$className": "Folder" } },
+    "Workspace": { "$properties": { "FilteringEnabled": true } }
+  }
+}

@@ -1,0 +1,251 @@
+{
+  "tasks": [
+    {
+      "key": "studiocore-extensions",
+      "title": "Extend StudioCore in place: RemoteGuard integer rule, SafeDataStore.ordered (OrderedDataStore via withRetries), parallel BindToClose flush; add Lune specs",
+      "owner": "Gameplay Programmer",
+      "dependsOn": [],
+      "files": [
+        "game/src/shared/StudioCore/RemoteGuard.luau",
+        "game/src/shared/StudioCore/SafeDataStore.luau",
+        "game/tests/remoteguard.spec.luau"
+      ]
+    },
+    {
+      "key": "shared-config",
+      "title": "Data-only config modules from GDD tables (axes, backpacks, zones, trees, economy, sell points, UI strings) with consistency spec",
+      "owner": "Gameplay Programmer",
+      "dependsOn": [],
+      "files": [
+        "game/src/shared/Config/AxeConfig.luau",
+        "game/src/shared/Config/BackpackConfig.luau",
+        "game/src/shared/Config/ZoneConfig.luau",
+        "game/src/shared/Config/TreeConfig.luau",
+        "game/src/shared/Config/EconomyConfig.luau",
+        "game/src/shared/Config/SellPoints.luau",
+        "game/src/shared/Config/UIStrings.luau",
+        "game/tests/config.spec.luau"
+      ]
+    },
+    {
+      "key": "shared-logic",
+      "title": "Pure rule modules (ProfileSchema, ChopRules, HelpingHands, InventoryMath, SellMath, ShopRules, ZoneRules, LumberLogRules, GoalRules, NumberFormat) reusing StudioCore.Currency; Lune specs",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["shared-config"],
+      "files": [
+        "game/src/shared/Logic/ProfileSchema.luau",
+        "game/src/shared/Logic/ChopRules.luau",
+        "game/src/shared/Logic/HelpingHands.luau",
+        "game/src/shared/Logic/InventoryMath.luau",
+        "game/src/shared/Logic/SellMath.luau",
+        "game/src/shared/Logic/ShopRules.luau",
+        "game/src/shared/Logic/ZoneRules.luau",
+        "game/src/shared/Logic/LumberLogRules.luau",
+        "game/src/shared/Logic/GoalRules.luau",
+        "game/src/shared/Logic/NumberFormat.luau",
+        "game/tests/logic.spec.luau"
+      ]
+    },
+    {
+      "key": "net-remotes",
+      "title": "Declare RemoteEvents in default.project.json, shared Remotes.luau (names + RemoteGuard rules + rates), ServerNet binder with per-remote guards, forget on leave, Heartbeat batching helpers",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["studiocore-extensions", "shared-config"],
+      "files": [
+        "game/default.project.json",
+        "game/src/shared/Net/Remotes.luau",
+        "game/src/server/Modules/ServerNet.luau"
+      ]
+    },
+    {
+      "key": "player-data-service",
+      "title": "PlayerDataService: SafeDataStore profile load/lock-retry/kick, migrate+reconcile in place, staggered 120 s autosave, release on leave, leaderstats, coalesced StateUpdate, waitForProfile API",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["shared-logic", "net-remotes"],
+      "files": ["game/src/server/Services/PlayerDataService.luau"]
+    },
+    {
+      "key": "tree-service",
+      "title": "TreeService: register CollectionService 'Tree' models, server-side chop state, ChopsLeft/IsStump attributes, felling to shared stump, task.delay respawn, Helping Hands contributor windows",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["shared-logic", "net-remotes"],
+      "files": ["game/src/server/Services/TreeService.luau"]
+    },
+    {
+      "key": "inventory-service",
+      "title": "InventoryService: backpack wallet via Currency, capacity from BackpackConfig, clamped addWood, full/80% notifications",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["player-data-service"],
+      "files": ["game/src/server/Services/InventoryService.luau"]
+    },
+    {
+      "key": "lumberlog-service",
+      "title": "LumberLogService: lifetimeWood updates, milestone titles, SetTitle and TutorialDone handlers, name-tag BillboardGui",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["player-data-service"],
+      "files": ["game/src/server/Services/LumberLogService.luau"]
+    },
+    {
+      "key": "chop-service",
+      "title": "ChopService: RequestChop validation (registered tree, distance, zone, axe tier, stump), wood grant with Helping Hands and Felling Bonus, batched TreeChopped to nearby players",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["tree-service", "inventory-service", "lumberlog-service"],
+      "files": ["game/src/server/Services/ChopService.luau"]
+    },
+    {
+      "key": "economy-service",
+      "title": "EconomyService: Market and Sell Cart ProximityPrompts, RequestSell with range check, SellMath payout (100% / 80%), Currency.add coins",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["inventory-service"],
+      "files": ["game/src/server/Services/EconomyService.luau"]
+    },
+    {
+      "key": "shop-service",
+      "title": "ShopService: next-tier axe/backpack purchases via Currency.spend, auto-equip axe Tool, backpack accessory on CharacterAdded",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["player-data-service"],
+      "files": ["game/src/server/Services/ShopService.luau"]
+    },
+    {
+      "key": "zone-service",
+      "title": "ZoneService: RequestUnlockZone (previous zone, axe tier, Currency.spend), server-wide ZoneOpened notify, RequestTeleportHome with 3 s guard",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["player-data-service"],
+      "files": ["game/src/server/Services/ZoneService.luau"]
+    },
+    {
+      "key": "leaderboard-service",
+      "title": "LeaderboardService: Total Wood to SafeDataStore.ordered on leave and every 5 min if changed; top-10 Notice Board SurfaceGui",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["player-data-service", "studiocore-extensions"],
+      "files": ["game/src/server/Services/LeaderboardService.luau"]
+    },
+    {
+      "key": "client-foundation",
+      "title": "ClientState mirror (StateUpdate), UI Theme (GDD palette, FredokaOne/GothamBold, 44 px targets, UIScale) and reusable UI components",
+      "owner": "UI Programmer",
+      "dependsOn": ["net-remotes", "shared-logic"],
+      "files": [
+        "game/src/client/State/ClientState.luau",
+        "game/src/client/UI/Theme.luau",
+        "game/src/client/UI/Components/Panel.luau",
+        "game/src/client/UI/Components/Button.luau",
+        "game/src/client/UI/Components/ProgressBar.luau",
+        "game/src/client/UI/Components/Icon.luau"
+      ]
+    },
+    {
+      "key": "input-controller",
+      "title": "InputController: PC click, mobile Chop button (ContextActionService), console ButtonR2; nearest tree in range + Highlight; fires RequestChop",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["client-foundation", "chop-service"],
+      "files": ["game/src/client/Controllers/InputController.luau"]
+    },
+    {
+      "key": "chopfx-controller",
+      "title": "ChopFXController: swing, thunk SFX, chip particles, wobble, pooled +N numbers, progress ring, fell/respawn tweens, Maple leaves; low-graphics aware",
+      "owner": "Gameplay Programmer",
+      "dependsOn": ["client-foundation", "chop-service"],
+      "files": ["game/src/client/Controllers/ChopFXController.luau"]
+    },
+    {
+      "key": "hud-controller",
+      "title": "HUDController and ToastController: coins, backpack meter, axe badge, Next Goal tracker, Helping Hands badge, menu buttons, toast queue",
+      "owner": "UI Programmer",
+      "dependsOn": ["client-foundation"],
+      "files": [
+        "game/src/client/Controllers/HUDController.luau",
+        "game/src/client/Controllers/ToastController.luau"
+      ]
+    },
+    {
+      "key": "shop-ui-controller",
+      "title": "ShopUIController: Axe and Backpack shop panels (owned/next/locked), read-only preview, RequestBuyAxe/RequestBuyBackpack",
+      "owner": "UI Programmer",
+      "dependsOn": ["client-foundation", "shop-service"],
+      "files": ["game/src/client/Controllers/ShopUIController.luau"]
+    },
+    {
+      "key": "zone-gate-controller",
+      "title": "ZoneGateController: local gate open/collision per ClientState.zonesUnlocked, gate sign SurfaceGui, unlock confirm dialog",
+      "owner": "UI Programmer",
+      "dependsOn": ["client-foundation", "zone-service"],
+      "files": ["game/src/client/Controllers/ZoneGateController.luau"]
+    },
+    {
+      "key": "meta-ui-controllers",
+      "title": "TutorialController (4 steps, TutorialDone), LumberLogController (book + SetTitle), SettingsController (volumes, hide numbers, low graphics)",
+      "owner": "UI Programmer",
+      "dependsOn": ["client-foundation", "lumberlog-service"],
+      "files": [
+        "game/src/client/Controllers/TutorialController.luau",
+        "game/src/client/Controllers/LumberLogController.luau",
+        "game/src/client/Controllers/SettingsController.luau"
+      ]
+    },
+    {
+      "key": "asset-generation",
+      "title": "Generate manifest assets (trees, cottage, rock, bush, crate, fence, lamp) with shared palette; export FBX and previews within tri budgets",
+      "owner": "3D Artist",
+      "dependsOn": [],
+      "files": [
+        "assets/source",
+        "assets/export",
+        "assets/preview"
+      ]
+    },
+    {
+      "key": "world-greybox",
+      "title": "Greybox valley map: village hub, 4 zones, gates, sell points, signposts, 126 tagged trees with attributes, StreamingEnabled settings; map Workspace.Valley in Rojo",
+      "owner": "Level Designer",
+      "dependsOn": ["shared-config"],
+      "files": ["game/world/Valley.rbxm", "game/default.project.json"]
+    },
+    {
+      "key": "world-art-pass",
+      "title": "Replace greybox with generated assets in ServerStorage.Assets and the map; lighting (ShadowMap), ambience, palette consistency",
+      "owner": "Level Designer",
+      "dependsOn": ["world-greybox", "asset-generation"],
+      "files": ["game/world/Valley.rbxm"]
+    },
+    {
+      "key": "economy-pacing-sim",
+      "title": "Lune economy simulation verifying GDD pacing targets (first upgrade ~2 min, Birch ~10 min, Pine ~45 min, Maple ~2.5 h); tune Config only",
+      "owner": "Game Designer",
+      "dependsOn": ["shared-logic"],
+      "files": ["game/tests/pacing.spec.luau", "game/src/shared/Config/EconomyConfig.luau"]
+    },
+    {
+      "key": "qa-pass",
+      "title": "QA: exploit checklist (fake trees, far chops, rapid fire, skipped tiers, NaN/negative args), save/load across rejoin, 12-player stress",
+      "owner": "QA Tester",
+      "dependsOn": [
+        "input-controller",
+        "chopfx-controller",
+        "hud-controller",
+        "shop-ui-controller",
+        "zone-gate-controller",
+        "meta-ui-controllers",
+        "economy-service",
+        "leaderboard-service",
+        "world-art-pass",
+        "economy-pacing-sim"
+      ],
+      "files": ["reports/qa.md", "reports/qa.json"]
+    },
+    {
+      "key": "optimization-pass",
+      "title": "Profile against ARCHITECTURE Performance Budgets: mobile FPS, streaming radii, triangle/draw-call counts, network KB/s, DataStore budget",
+      "owner": "Optimization Engineer",
+      "dependsOn": ["qa-pass"],
+      "files": ["reports/optimization.md", "reports/optimization.json"]
+    },
+    {
+      "key": "release",
+      "title": "Release prep: thumbnails/icon, description, age settings, analytics events, release report",
+      "owner": "Release Manager",
+      "dependsOn": ["optimization-pass"],
+      "files": ["reports/release.md", "reports/release.json"]
+    }
+  ]
+}
