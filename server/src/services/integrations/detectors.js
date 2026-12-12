@@ -114,7 +114,7 @@ export function createDetectors(config, settings) {
       return result('connected', { path: exe, version: path.basename(path.dirname(exe)) });
     },
     'blender-mcp': mcpDetector(/blender/i, 'Blender'),
-    'roblox-studio-mcp': mcpDetector(/roblox|studio/i, 'Roblox Studio'),
+    'roblox-studio-mcp': mcpDetector(/roblox/i, 'Roblox Studio'),
     mongodb: async () => {
       const state = dbState();
       return result(state === 'connected' ? 'connected' : 'error', { version: state, diagnostics: state === 'connected' ? [] : [{ level: 'error', message: `MongoDB ${state}` }] });

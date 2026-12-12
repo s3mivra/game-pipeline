@@ -100,9 +100,10 @@ export function createClaudeRunner(config, settings) {
 
     const rl = readline.createInterface({ input: child.stdout });
     rl.on('line', (line) => {
-      log.write(`${line}\n`);
       let evt;
-      try { evt = JSON.parse(line); } catch { return; }
+      try { evt = JSON.parse(line); } catch { log.write(`${line}\n`); return; }
+      // Partial-token deltas duplicate the complete `assistant` messages; keep logs compact.
+      if (evt.type !== 'stream_event') log.write(`${line}\n`);
       applyStreamEvent(summary, evt);
       const text = describe(evt);
       if (text) bus.emit('agentOutput', { run: runDoc._id, project: project._id, task: task?._id, agent, text });
