@@ -45,7 +45,12 @@ export function PipelineBoard({ projectId, onSelectTask }) {
           <div key={s._id} className="rounded border border-neutral-800 bg-neutral-900/50">
             <div className="flex items-center justify-between border-b border-neutral-800 px-3 py-2">
               <div className="text-xs font-medium text-white"><span className="mr-1 text-neutral-500">{s.order}.</span>{s.name}</div>
-              <StatusBadge status={s.status} />
+              <div className="flex items-center gap-1">
+                {['completed', 'failed', 'cancelled'].includes(s.status) && !tasks.some((t) => t.status === 'running') && (
+                  <button type="button" title="Re-run this stage and everything downstream" className="rounded p-0.5 text-neutral-500 hover:bg-neutral-800 hover:text-white" onClick={() => window.confirm(`Re-run "${s.name}" and all downstream tasks?`) && retry.run(async () => { await api(`/projects/${projectId}/stages/${s.key}/rerun`, { method: 'POST' }); refresh(); })}><RotateCcw className="h-3 w-3" /></button>
+                )}
+                <StatusBadge status={s.status} />
+              </div>
             </div>
             <ul className="space-y-1 p-2">
               {s.tasks.map((t) => (

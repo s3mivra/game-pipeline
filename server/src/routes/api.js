@@ -125,6 +125,8 @@ export function createApiRouter({ config, settings, projects, engine, integratio
     r.post(`/projects/:id/pipeline/${action}`, asyncH(async (req, res) => { await engine[action](oid(req.params.id)); res.json({ ok: true }); }));
   }
 
+  r.post('/projects/:id/stages/:key/rerun', asyncH(async (req, res) => res.json(await engine.rerunFrom(oid(req.params.id), String(req.params.key).slice(0, 40)))));
+
   r.get('/tasks', asyncH(async (req, res) => {
     const q = {};
     if (req.query.project) q.project = oid(req.query.project);

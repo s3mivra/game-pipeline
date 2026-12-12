@@ -127,6 +127,31 @@ export function createEngine({ config, settings, executors }) {
     return t;
   }
 
+  /** Re-runs every task of `stageKey` and everything transitively downstream of them. */
+  async function rerunFrom(projectId, stageKey) {
+    const stage = await PipelineStage.findOne({ project: projectId, key: stageKey });
+    if (!stage) throw AppError.notFound('Stage');
+    const tasks = await Task.find({ project: projectId }, { dependsOn: 1, stage: 1, status: 1 }).lean();
+    const affected = new Set(tasks.filter((t) => String(t.stage) === String(stage._id)).map((t) => String(t._id)));
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const t of tasks) {
+        if (!affected.has(String(t._id)) && t.dependsOn.some((d) => affected.has(String(d)))) { affected.add(String(t._id)); grew = true; }
+      }
+    }
+    const ids = [...affected];
+    if (tasks.some((t) => affected.has(String(t._id)) && t.status === 'running')) throw AppError.conflict('A task in the affected range is running; pause and wait for it first');
+    const now = new Date();
+    await Task.updateMany({ _id: { $in: ids } }, { status: 'blocked', attempts: 0, $unset: { error: 1, nextRunAt: 1, result: 1, completedAt: 1 }, verifiedArtifacts: [], $push: { history: { at: now, status: 'blocked', message: `re-run requested from stage ${stageKey}` } } });
+    await Approval.updateMany({ task: { $in: ids }, status: 'pending' }, { status: 'rejected', decidedAt: now, note: 'superseded by re-run' });
+    const stageIds = [...new Set(tasks.filter((t) => affected.has(String(t._id))).map((t) => String(t.stage)))];
+    await PipelineStage.updateMany({ _id: { $in: stageIds } }, { status: 'pending', $unset: { error: 1, completedAt: 1 } });
+    await logActivity({ project: projectId, source: 'engine', message: `Re-running stage "${stage.name}" and ${ids.length} downstream task(s)` });
+    await setPipeline(projectId, 'running', { status: 'in_production' });
+    queueMicrotask(() => tick().catch(() => {}));
+    return { tasks: ids.length, stages: stageIds.length };
+  }
+
   async function decideApproval(approvalId, approved, note) {
     const a = await Approval.findOneAndUpdate({ _id: approvalId, status: 'pending' }, { status: approved ? 'approved' : 'rejected', decidedAt: new Date(), note }, { returnDocument: 'after' });
     if (!a) throw AppError.conflict('Approval is not pending');
@@ -310,7 +335,7 @@ export function createEngine({ config, settings, executors }) {
   }
 
   const api = {
-    initPipeline, start, pause, cancel, resume, retryTask, decideApproval, tick, recover,
+    initPipeline, start, pause, cancel, resume, retryTask, rerunFrom, decideApproval, tick, recover,
     runningCount: () => running.size,
     startLoop() { if (!timer) timer = setInterval(() => tick().catch((e) => console.error('tick', e)), config.engine.tickMs); },
     async stopLoop() { clearInterval(timer); timer = null; for (const r of running.values()) r.controller.abort(); },

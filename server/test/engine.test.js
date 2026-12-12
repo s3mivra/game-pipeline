@@ -135,6 +135,27 @@ d('workflow engine', () => {
     expect((await Task.findOne({ project: p._id, key: 'o' })).status).toBe('succeeded');
   });
 
+  it('re-runs a stage and everything downstream, leaving upstream intact', async () => {
+    const p = await s.projects.create(brief('Rerun'));
+    await s.engine.initPipeline(p, { key: 't', version: 1, stages: [
+      { key: 'a', name: 'A', order: 1, tasks: [{ key: 'a1', title: 'A1', type: 'agent', agent: 'game-director', artifacts: ['docs/a1.md'] }] },
+      { key: 'b', name: 'B', order: 2, tasks: [{ key: 'b1', title: 'B1', type: 'agent', agent: 'game-director', dependsOn: ['a1'], artifacts: ['docs/b1.md'] }] },
+      { key: 'c', name: 'C', order: 3, tasks: [{ key: 'c1', title: 'C1', type: 'approval', dependsOn: ['b1'] }] },
+    ] });
+    await s.engine.start(p._id);
+    await s.engine.waitIdle(10_000);
+    expect((await Task.findOne({ project: p._id, key: 'c1' })).status).toBe('waiting_approval');
+    expect(await s.engine.rerunFrom(p._id, 'b')).toEqual({ tasks: 2, stages: 2 });
+    expect(await Approval.countDocuments({ project: p._id, status: 'rejected', note: 'superseded by re-run' })).toBe(1);
+    expect((await Task.findOne({ project: p._id, key: 'a1' })).status).toBe('succeeded');
+    await s.engine.waitIdle(10_000);
+    const b1 = await Task.findOne({ project: p._id, key: 'b1' });
+    expect(b1.status).toBe('succeeded');
+    expect(b1.history.at(-2).message).toMatch(/dependencies satisfied/);
+    expect((await Task.findOne({ project: p._id, key: 'c1' })).status).toBe('waiting_approval');
+    expect(await Approval.countDocuments({ project: p._id, status: 'pending' })).toBe(1);
+  });
+
   it('rejects cyclic and duplicate workflow definitions', async () => {
     const p = await s.projects.create(brief('Cycle'));
     await expect(s.engine.initPipeline(p, wf([{ key: 'x', title: 'X', type: 'verify', dependsOn: ['y'] }, { key: 'y', title: 'Y', type: 'verify', dependsOn: ['x'] }]))).rejects.toThrow(/cycle/);
