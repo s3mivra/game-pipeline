@@ -360,7 +360,9 @@ def main():
         with open(a.params, encoding="utf-8") as fh:
             params = json.load(fh)
     rng = random.Random(int(params.get("seed", 1)))
-    palette = {**PALETTES["default"], **{k: tuple(v) for k, v in params.get("palette", {}).items()}}
+    custom = params.get("palette", {}) or {}
+    warnings = [f"unknown palette slot '{k}' ignored (valid: {', '.join(sorted(PALETTES['default']))})" for k in custom if k not in PALETTES["default"]]
+    palette = {**PALETTES["default"], **{k: tuple(v) for k, v in custom.items() if k in PALETTES["default"]}}
 
     reset_scene()
     builder = Builder(palette)
@@ -379,7 +381,7 @@ def main():
         "dimensions": {"x": round(dims.x, 4), "y": round(dims.y, 4), "z": round(dims.z, 4)},
         "polyCount": report["polys"], "triCount": report["tris"], "nonManifoldEdges": report["nonManifoldEdges"],
         "materials": [f"SV_{s}" for s in builder.slots],
-        "validation": {"passed": report["passed"], "issues": report["issues"]},
+        "validation": {"passed": report["passed"], "issues": report["issues"], "warnings": warnings},
         "sourceFile": blend_path, "exportFiles": files, "collisionFile": col_path,
         "previewFile": preview, "previewEngine": engine,
     }

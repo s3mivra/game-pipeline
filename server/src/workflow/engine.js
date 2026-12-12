@@ -55,14 +55,14 @@ export function createEngine({ config, settings, executors }) {
         pending.push({ _id, def: t, stage: stageId });
       }
     }
-    const docs = pending.map(({ _id, def, stage }) => {
+    const docs = pending.map(({ _id, def, stage }, seq) => {
       const deps = (def.dependsOn ?? []).map((k) => {
         if (!keyToId.has(k)) throw AppError.badRequest(`Task ${def.key} depends on unknown task ${k}`);
         return keyToId.get(k);
       });
       const initial = deps.length ? 'blocked' : 'queued';
       return {
-        _id, project: project._id, stage, key: def.key, title: def.title, type: def.type, agent: def.agent,
+        _id, project: project._id, stage, key: def.key, seq, title: def.title, type: def.type, agent: def.agent,
         dependsOn: deps, artifacts: def.artifacts ?? [], lock: def.lock ?? (def.type === 'verify' || def.type === 'approval' ? 'none' : 'project'),
         params: def.params ?? {}, maxAttempts: def.maxAttempts ?? project.production?.maxTaskAttempts ?? 2,
         timeoutMs: def.timeoutMs ?? config.claude.defaultTimeoutMs, status: initial,
@@ -183,7 +183,7 @@ export function createEngine({ config, settings, executors }) {
   async function claimNext() {
     const runningProjects = (await Project.find({ pipelineStatus: 'running' }, { _id: 1 }).lean()).map((p) => p._id);
     if (!runningProjects.length) return null;
-    const candidates = await Task.find({ project: { $in: runningProjects }, status: 'queued', $or: [{ nextRunAt: null }, { nextRunAt: { $lte: new Date() } }] }).sort({ createdAt: 1 }).limit(20);
+    const candidates = await Task.find({ project: { $in: runningProjects }, status: 'queued', $or: [{ nextRunAt: null }, { nextRunAt: { $lte: new Date() } }] }).sort({ createdAt: 1, seq: 1 }).limit(20);
     for (const c of candidates) {
       if (running.has(String(c._id))) continue;
       const lockKey = lockKeyFor(c);

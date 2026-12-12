@@ -68,6 +68,7 @@ function AssetDetail({ assetId, onChanged }) {
         <dt className="text-neutral-500">Tags</dt><dd>{data.tags.join(', ') || '—'}</dd>
         <dt className="text-neutral-500">Used by</dt><dd>{data.projects.length} project(s)</dd>
       </dl>
+      {cur?.validation?.warnings?.length > 0 && <ul className="space-y-1 text-amber-300">{cur.validation.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
       <div>
         <div className="mb-1 text-[11px] uppercase tracking-wide text-neutral-500">Versions</div>
         <ul className="space-y-1">{data.versions.map((v) => <li key={v._id} className="flex justify-between text-neutral-400"><span>v{v.version} · {v.triCount} tris · {v.notes ?? ''}</span><span>{fmtTime(v.createdAt)}</span></li>)}</ul>

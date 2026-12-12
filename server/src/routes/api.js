@@ -116,7 +116,7 @@ export function createApiRouter({ config, settings, projects, engine, integratio
   // ---------- pipeline ----------
   r.get('/projects/:id/pipeline', asyncH(async (req, res) => {
     const id = oid(req.params.id);
-    const [project, stages, tasks] = await Promise.all([Project.findById(id, { name: 1, status: 1, pipelineStatus: 1, workflow: 1 }).lean(), PipelineStage.find({ project: id }).sort({ order: 1 }).lean(), Task.find({ project: id }).sort({ createdAt: 1 }).lean()]);
+    const [project, stages, tasks] = await Promise.all([Project.findById(id, { name: 1, status: 1, pipelineStatus: 1, workflow: 1 }).lean(), PipelineStage.find({ project: id }).sort({ order: 1 }).lean(), Task.find({ project: id }).sort({ seq: 1, createdAt: 1 }).lean()]);
     if (!project) throw AppError.notFound('Project');
     res.json({ project, stages: stages.map((s) => ({ ...s, tasks: tasks.filter((t) => String(t.stage) === String(s._id)) })) });
   }));

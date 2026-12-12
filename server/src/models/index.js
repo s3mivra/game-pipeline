@@ -78,6 +78,7 @@ const TaskSchema = new Schema({
   project: { type: ObjectId, ref: 'Project', required: true },
   stage: { type: ObjectId, ref: 'PipelineStage', required: true },
   key: { type: String, required: true },
+  seq: { type: Number, default: 0 },
   title: { type: String, required: true },
   type: { type: String, enum: E.TASK_TYPES, required: true },
   agent: { type: String, enum: E.AGENT_ROLES },
@@ -148,7 +149,7 @@ const AssetVersionSchema = new Schema({
   polyCount: Number,
   triCount: Number,
   materials: [String],
-  validation: { passed: Boolean, issues: [String] },
+  validation: { passed: Boolean, issues: [String], warnings: [String] },
   createdByRun: { type: ObjectId, ref: 'AgentRun' },
   notes: String,
 }, opts);
