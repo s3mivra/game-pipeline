@@ -34,6 +34,7 @@ export function errorHandler(err, _req, res, _next) {
   if (err?.name === 'CastError') return res.status(400).json({ error: { code: 'BAD_REQUEST', message: `Invalid ${err.path}` } });
   if (err?.code === 11000) return res.status(409).json({ error: { code: 'CONFLICT', message: 'Duplicate key' } });
   if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: { code: 'BAD_REQUEST', message: 'Malformed JSON' } });
+  if (err?.type === 'entity.too.large') return res.status(413).json({ error: { code: 'TOO_LARGE', message: 'Upload exceeds the size limit' } });
   const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 500;
   if (status >= 500) console.error(err);
   return res.status(status).json({ error: { code: err?.code && typeof err.code === 'string' ? err.code : 'INTERNAL', message: status >= 500 ? 'Internal error' : err.message, details: err?.details } });

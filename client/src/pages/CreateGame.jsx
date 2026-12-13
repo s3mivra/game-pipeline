@@ -1,4 +1,3 @@
-import { ModelEffortPicker } from '../components/ModelEffortPicker.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Rocket } from 'lucide-react';
@@ -6,12 +5,16 @@ import { api } from '../lib/api.js';
 import { useAction } from '../lib/hooks.js';
 import { TEMPLATES } from '../lib/templates.js';
 import { PageHeader, Panel, Field, Button, ErrorBanner, inputCls } from '../components/ui.jsx';
+import { ModelEffortPicker } from '../components/ModelEffortPicker.jsx';
+import { ReferenceDraft } from '../components/ReferenceSamples.jsx';
+import { uploadDrafts } from '../lib/references.js';
 
 const DEFAULT_STYLE = 'Low-poly stylized, flat shading, simple geometry, consistent colors, minimal textures, reusable materials, optimized polygon counts';
 
 export default function CreateGame() {
   const nav = useNavigate();
   const { busy, error, run, clearError } = useAction();
+  const [refs, setRefs] = useState({ files: [], links: [] });
   const [f, setF] = useState({
     name: '', concept: '', template: 'simulator', genre: TEMPLATES.simulator.genre, visualStyle: DEFAULT_STYLE,
     mechanics: TEMPLATES.simulator.mechanics.join('\n'), targetAudience: TEMPLATES.simulator.audience,
@@ -29,9 +32,16 @@ export default function CreateGame() {
         multiplayer: { mode: f.mpMode, maxPlayers: f.maxPlayers },
         production: { maxTaskAttempts: f.maxTaskAttempts, ...(f.agentModel ? { agentModel: f.agentModel } : {}), ...(f.agentEffort ? { agentEffort: f.agentEffort } : {}) },
         assetSettings: { maxTriangles: f.maxTriangles, reuseFirst: f.reuseFirst, exportFormats: [f.fbx && 'fbx', f.obj && 'obj'].filter(Boolean) },
-        startPipeline: f.startPipeline,
+        // Start only after the references are in place, so the first agent run sees them.
+        startPipeline: false,
       };
       const p = await api('/projects', { method: 'POST', body });
+      const failures = await uploadDrafts(p._id, refs);
+      if (failures.length) {
+        nav(`/projects/${p._id}?tab=references`, { state: { notice: `Project created, pipeline not started: ${failures.length} reference(s) failed. ${failures.join('; ')}` } });
+        return;
+      }
+      if (f.startPipeline) await api(`/projects/${p._id}/pipeline/start`, { method: 'POST' });
       nav(`/projects/${p._id}`);
     });
   };
@@ -65,6 +75,7 @@ export default function CreateGame() {
               <Field label="Target audience"><input maxLength={300} className={inputCls} value={f.targetAudience} onChange={set('targetAudience')} /></Field>
             </div>
           </Panel>
+          <ReferenceDraft value={refs} onChange={setRefs} />
         </div>
         <div className="space-y-4">
           <Panel title="Production">

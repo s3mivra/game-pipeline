@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { FolderOpen, Save } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi, useAction, useLiveRefresh } from '../lib/hooks.js';
@@ -9,6 +9,7 @@ import { PipelineBoard, PipelineControls } from '../components/PipelineBoard.jsx
 import { FileBrowser } from '../components/FileBrowser.jsx';
 import { TestResults } from '../components/TestResults.jsx';
 import { ActivityFeed } from '../components/ActivityFeed.jsx';
+import { ReferenceSamples } from '../components/ReferenceSamples.jsx';
 import { openProjectDir } from './Projects.jsx';
 
 function ProjectAssets({ projectId }) {
@@ -70,7 +71,10 @@ function Builds({ projectId }) {
 
 export default function ProjectWorkspace() {
   const { id } = useParams();
-  const [tab, setTab] = useState('pipeline');
+  const [search] = useSearchParams();
+  const location = useLocation();
+  const [tab, setTab] = useState(search.get('tab') ?? 'pipeline');
+  const [notice, setNotice] = useState(location.state?.notice ?? null);
   const { data: p, error, loading, refresh } = useApi(`/projects/${id}`);
   useLiveRefresh(['pipeline', 'task'], refresh, 800);
   if (loading && !p) return <Loading />;
@@ -82,12 +86,14 @@ export default function ProjectWorkspace() {
         subtitle={<span className="font-mono">{p.directory}</span>}
         actions={<>{window.semivra && <Button icon={FolderOpen} onClick={() => openProjectDir(p._id)}>Open folder</Button>}<PipelineControls project={p} onChange={refresh} /></>}
       />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pipeline', label: 'Pipeline' }, { key: 'docs', label: 'Documents' }, { key: 'reports', label: 'Reports' }, { key: 'code', label: 'Game code' }, { key: 'assets', label: 'Assets' }, { key: 'tests', label: 'Tests' }, { key: 'builds', label: 'Builds' }, { key: 'history', label: 'History' }, { key: 'settings', label: 'Settings' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pipeline', label: 'Pipeline' }, { key: 'docs', label: 'Documents' }, { key: 'reports', label: 'Reports' }, { key: 'code', label: 'Game code' }, { key: 'references', label: 'References' }, { key: 'assets', label: 'Assets' }, { key: 'tests', label: 'Tests' }, { key: 'builds', label: 'Builds' }, { key: 'history', label: 'History' }, { key: 'settings', label: 'Settings' }]} />
       <div className="p-6">
+        {notice && <div className="mb-4"><ErrorBanner error={{ message: notice }} onClose={() => setNotice(null)} /></div>}
         {tab === 'pipeline' && <PipelineBoard projectId={id} />}
         {tab === 'docs' && <FileBrowser projectId={id} root="docs" />}
         {tab === 'reports' && <FileBrowser projectId={id} root="reports" />}
         {tab === 'code' && <FileBrowser projectId={id} root="game" />}
+        {tab === 'references' && <ReferenceSamples projectId={id} readOnly={p.status === 'archived'} />}
         {tab === 'assets' && <ProjectAssets projectId={id} />}
         {tab === 'tests' && <Panel bodyClass=""><TestResults projectId={id} /></Panel>}
         {tab === 'builds' && <Panel bodyClass=""><Builds projectId={id} /></Panel>}

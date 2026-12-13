@@ -55,7 +55,7 @@ function agentContract(task) {
   ].join('\n');
 }
 
-export function createExecutors({ config, settings, runner, integrations, assets }) {
+export function createExecutors({ config, settings, runner, integrations, assets, references }) {
   return {
     async agent({ task, project, signal }) {
       if (!(await integrations.isConnected('claude-code'))) {
@@ -63,7 +63,7 @@ export function createExecutors({ config, settings, runner, integrations, assets
         if (fresh?.status !== 'connected') throw missingDependency('Claude Code (installed and signed in)');
       }
       const brief = await fs.readFile(path.join(project.directory, 'project.json'), 'utf8');
-      const prompt = renderPrompt(task.params?.prompt ?? task.title, { brief, projectName: project.name, visualStyle: project.visualStyle }) + agentContract(task);
+      const prompt = renderPrompt(task.params?.prompt ?? task.title, { brief, projectName: project.name, visualStyle: project.visualStyle }) + (references ? await references.promptSection(project) : '') + agentContract(task);
       const failure = path.join(project.directory, 'reports', `${task.key}.failure.md`);
       await fs.rm(failure, { force: true });
       const out = await runner.run({ project, task, agent: task.agent, prompt, attempt: task.attempts, signal, timeoutMs: task.timeoutMs });

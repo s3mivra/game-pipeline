@@ -1,3 +1,4 @@
+import { LIMITS as REF_LIMITS, ACCEPTED_EXTENSIONS, ReferenceLink, ReferenceUploadMeta } from '../services/referenceService.js';
 import { resolveAgentOptions } from '../lib/agentOptions.js';
 import express from 'express';
 import fs from 'node:fs/promises';
@@ -15,13 +16,14 @@ import { getWorkflow } from '../workflow/definitions.js';
 import { logActivity } from '../services/events.js';
 import { dbState } from '../db/connect.js';
 
-const READABLE_DIRS = ['docs', 'reports', 'assets', 'game', 'screenshots', 'builds'];
+const READABLE_DIRS = ['docs', 'reports', 'assets', 'game', 'screenshots', 'builds', 'references'];
 const TEXT_EXT = new Set(['.md', '.json', '.txt', '.luau', '.lua', '.toml', '.yml']);
-const IMG_EXT = new Set(['.png', '.jpg', '.jpeg']);
+const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const IMG_TYPE = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const oid = (v) => new mongoose.Types.ObjectId(parse(objectId, v));
 const limitOf = (v, d = 50, max = 500) => Math.min(max, Math.max(1, Number.parseInt(v, 10) || d));
 
-export function createApiRouter({ config, settings, projects, engine, integrations, assets, runner }) {
+export function createApiRouter({ config, settings, projects, engine, integrations, assets, runner, references }) {
   const r = express.Router();
 
   async function projectFile(projectId, rel, { allowDirs = READABLE_DIRS } = {}) {
@@ -108,10 +110,30 @@ export function createApiRouter({ config, settings, projects, engine, integratio
     const ext = path.extname(abs).toLowerCase();
     const st = await fs.stat(abs).catch(() => null);
     if (!st?.isFile()) throw AppError.notFound('File');
-    if (IMG_EXT.has(ext)) { res.setHeader('Content-Type', ext === '.png' ? 'image/png' : 'image/jpeg'); return res.send(await fs.readFile(abs)); }
+    if (IMG_EXT.has(ext)) { res.setHeader('Content-Type', IMG_TYPE[ext]); return res.send(await fs.readFile(abs)); }
     if (!TEXT_EXT.has(ext)) throw AppError.forbidden('File type not viewable');
     if (st.size > 1024 * 1024) throw AppError.badRequest('File too large to view');
     res.type('text/plain; charset=utf-8').send(await fs.readFile(abs, 'utf8'));
+  }));
+
+  // ---------- reference samples ----------
+  r.get('/projects/:id/references', asyncH(async (req, res) => {
+    const p = await projects.get(oid(req.params.id));
+    res.json({ items: await references.list(p), accepted: ACCEPTED_EXTENSIONS, limits: REF_LIMITS });
+  }));
+  // Raw body, one file per request: no multipart parser, the size cap applies before buffering finishes.
+  r.post('/projects/:id/references', express.raw({ type: 'application/octet-stream', limit: REF_LIMITS.fileBytes }), asyncH(async (req, res) => {
+    const p = await projects.get(oid(req.params.id));
+    const meta = parse(ReferenceUploadMeta, { name: req.query.name, note: req.query.note ?? '' });
+    res.status(201).json(await references.addFile(p, meta, req.body));
+  }));
+  r.post('/projects/:id/references/link', asyncH(async (req, res) => {
+    const p = await projects.get(oid(req.params.id));
+    res.status(201).json(await references.addLink(p, parse(ReferenceLink, req.body)));
+  }));
+  r.delete('/projects/:id/references/:refId', asyncH(async (req, res) => {
+    const p = await projects.get(oid(req.params.id));
+    res.json(await references.remove(p, String(req.params.refId).slice(0, 64)));
   }));
 
   // ---------- pipeline ----------

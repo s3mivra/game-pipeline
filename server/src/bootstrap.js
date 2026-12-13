@@ -3,6 +3,7 @@ import http from 'node:http';
 import { connectDb, disconnectDb } from './db/connect.js';
 import { createSettings } from './services/settings.js';
 import { createProjectService } from './services/projectService.js';
+import { createReferenceService } from './services/referenceService.js';
 import { createIntegrationService } from './services/integrations/integrationService.js';
 import { createAssetService } from './services/assetService.js';
 import { createClaudeRunner } from './runtime/claudeRunner.js';
@@ -24,14 +25,15 @@ export async function bootstrap(config, { listen = true, startEngine = true, che
   const runner = overrides.runner ?? createClaudeRunner(config, settings);
   const assets = createAssetService(config, settings);
   const projects = createProjectService(config);
-  const executors = { ...createExecutors({ config, settings, runner, integrations, assets }), ...(overrides.executors ?? {}) };
+  const references = createReferenceService();
+  const executors = { ...createExecutors({ config, settings, runner, integrations, assets, references }), ...(overrides.executors ?? {}) };
   const engine = createEngine({ config, settings, executors });
 
   const interruptedRuns = await runner.recover?.();
   const recovered = await engine.recover();
   if (recovered || interruptedRuns?.modifiedCount) await logActivity({ source: 'engine', level: 'warn', message: `Startup recovery: ${recovered} task(s) requeued, ${interruptedRuns?.modifiedCount ?? 0} agent run(s) marked interrupted` });
 
-  const deps = { config, settings, projects, engine, integrations, assets, runner };
+  const deps = { config, settings, projects, engine, integrations, assets, runner, references };
   const app = createApp(deps);
   const server = http.createServer(app);
   let sockets = null;
