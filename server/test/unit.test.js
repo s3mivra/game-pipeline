@@ -103,9 +103,10 @@ describe('validation schemas', () => {
 
 describe('agent model/effort', async () => {
   const { resolveAgentOptions, ModelId } = await import('../src/lib/agentOptions.js');
-  it('resolves role > project > default, ignoring blanks', () => {
+  it('resolves project > role > default, ignoring blanks', () => {
     const agents = { model: 'sonnet', effort: 'medium', roles: { 'qa-engineer': { model: 'haiku', effort: '' } } };
-    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentEffort: 'low' } }, agents })).toEqual({ model: 'haiku', effort: 'low' });
+    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentEffort: 'high' } }, agents })).toEqual({ model: 'haiku', effort: 'high' });
+    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentModel: 'opus', agentEffort: '' } }, agents })).toEqual({ model: 'opus', effort: 'medium' });
     expect(resolveAgentOptions({ role: 'game-director', project: { production: { agentModel: 'opus' } }, agents })).toEqual({ model: 'opus', effort: 'medium' });
     expect(resolveAgentOptions({ role: 'ui-designer', agents: {} })).toEqual({ model: undefined, effort: undefined });
   });

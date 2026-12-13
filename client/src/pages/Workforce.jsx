@@ -40,7 +40,7 @@ export default function Workforce() {
               <button key={a.role} type="button" onClick={() => setRole(role === a.role ? null : a.role)} className={`rounded border p-3 text-left ${role === a.role ? 'border-accent bg-accent/5' : 'border-neutral-800 bg-neutral-900/60 hover:border-neutral-600'}`}>
                 <div className="flex items-center justify-between"><span className="text-xs font-semibold text-white">{a.role}</span>{a.runs.running ? <StatusBadge status="running" /> : null}</div>
                 <p className="mt-1 line-clamp-3 text-[11px] text-neutral-400">{a.description}</p>
-                <div className="mt-2 text-[11px] text-neutral-500">Model {a.defaults?.model ?? 'default'} · effort {a.defaults?.effort ?? 'default'} <span className="text-neutral-600">(project setting may override when no role override)</span></div>
+                <div className="mt-2 text-[11px] text-neutral-500">Model {a.defaults?.model ?? 'default'} · effort {a.defaults?.effort ?? 'default'} <span className="text-neutral-600">(a project's own setting overrides this)</span></div>
                 <div className="mt-1 text-[11px] text-neutral-500">Tools: {a.tools.join(', ')}</div>
                 <div className="mt-1 text-[11px] tabular-nums text-neutral-500">Runs: {Object.values(a.runs).reduce((x, y) => x + y, 0)} · ok {a.runs.succeeded ?? 0} · failed {(a.runs.failed ?? 0) + (a.runs.timed_out ?? 0)}{a.costUsd ? ` · $${a.costUsd.toFixed(2)} reported` : ''}</div>
               </button>

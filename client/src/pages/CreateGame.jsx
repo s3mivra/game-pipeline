@@ -70,7 +70,7 @@ export default function CreateGame() {
           <Panel title="Production">
             <div className="space-y-3">
               <Field label="Max attempts per task" hint="Bounded retries; failures beyond this block the pipeline"><input type="number" min={1} max={5} className={inputCls} value={f.maxTaskAttempts} onChange={set('maxTaskAttempts')} /></Field>
-              <Field label="Agent model and effort (optional)" hint="Applies to every agent in this project unless a role override is set in Settings"><ModelEffortPicker inheritLabel="default" value={{ model: f.agentModel, effort: f.agentEffort }} onChange={(v) => setF((s) => ({ ...s, agentModel: v.model ?? '', agentEffort: v.effort ?? '' }))} /></Field>
+              <Field label="Agent model and effort (optional)" hint="Overrides the per-role settings for every agent in this project. Leave blank to use them."><ModelEffortPicker inheritLabel="default" value={{ model: f.agentModel, effort: f.agentEffort }} onChange={(v) => setF((s) => ({ ...s, agentModel: v.model ?? '', agentEffort: v.effort ?? '' }))} /></Field>
               <label className="flex items-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={f.startPipeline} onChange={set('startPipeline')} /> Start the pipeline immediately</label>
             </div>
           </Panel>

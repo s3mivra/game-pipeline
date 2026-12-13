@@ -27,7 +27,8 @@ export const Effort = z.enum(EFFORT_LEVELS).or(z.literal(''));
 export const ModelEffort = z.object({ model: ModelId.optional(), effort: Effort.optional() }).strict();
 
 /**
- * Most specific non-empty value wins: role override > project > global default.
+ * Precedence: project > role > global default. A project's explicit choice is a deliberate
+ * per-game decision, so it beats the per-role defaults; blank project fields fall through.
  * Empty/undefined means "let Claude Code use its own default".
  */
 export function resolveAgentOptions({ role, project, agents }) {
@@ -35,7 +36,7 @@ export function resolveAgentOptions({ role, project, agents }) {
   const prod = project?.production ?? {};
   const pick = (...vals) => vals.find((v) => typeof v === 'string' && v.length > 0);
   return {
-    model: pick(roleOpt.model, prod.agentModel, agents?.model),
-    effort: pick(roleOpt.effort, prod.agentEffort, agents?.effort),
+    model: pick(prod.agentModel, roleOpt.model, agents?.model),
+    effort: pick(prod.agentEffort, roleOpt.effort, agents?.effort),
   };
 }
