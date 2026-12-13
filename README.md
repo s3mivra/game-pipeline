@@ -70,7 +70,11 @@ VITE_SEMIVRA_DEV_TOKEN=dev-token npm run dev:client
 ```bash
 SEMIVRA_TEST_BLENDER_PYTHON=/path/to/python-with-bpy npm test
 ```
-Unit tests always run. Engine/runner/API tests need MongoDB on `127.0.0.1:27017` (`SEMIVRA_TEST_MONGO_URI`). The end-to-end test also needs rojo, selene, stylua, lune on PATH and a bpy-enabled Python; it drives all nine stages through the HTTP API with a stub `claude` that speaks the real stream-json protocol, including the deliberate-bug repair loop.
+or, with a Blender install instead of a bpy-enabled Python:
+```bash
+SEMIVRA_TEST_BLENDER="/path/to/blender" npm test
+```
+Unit tests always run. Engine/runner/API tests need MongoDB on `127.0.0.1:27017` (`SEMIVRA_TEST_MONGO_URI`). The end-to-end test also needs rojo, selene, stylua, lune on PATH and a bpy-enabled Python or a Blender executable; it drives all nine stages through the HTTP API with a stub `claude` that speaks the real stream-json protocol, including the deliberate-bug repair loop.
 
 See `docs/ROADMAP.md` for phase status and `docs/DEMO_REPORT.md` for the real-CLI demonstration.
 

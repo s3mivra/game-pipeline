@@ -1,0 +1,3 @@
+# The game templates are checked by StyLua with line_endings = "Unix"; keep them LF on every OS.
+*.luau text eol=lf
+*.lua text eol=lf

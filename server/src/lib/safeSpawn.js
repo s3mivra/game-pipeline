@@ -39,6 +39,14 @@ export function assertAllowed(command, args, allowAs) {
 }
 
 /**
+ * A JS entry point (npm's cli.js, a test double) can't be executed directly on Windows: run it via Node.
+ * Call after assertAllowed, which checks the configured command, not Node.
+ */
+export function launchSpec(command, args) {
+  return /\.[cm]?js$/i.test(command) ? [process.execPath, [command, ...args]] : [command, args];
+}
+
+/**
  * @returns {Promise<{code:number|null, signal:string|null, stdout:string, stderr:string, timedOut:boolean, notFound:boolean}>}
  */
 export function runCommand(command, args, { allowAs, cwd, timeoutMs = 120_000, signal, onStdout, onStderr, env, maxBuffer = 4 * 1024 * 1024 } = {}) {
@@ -48,7 +56,8 @@ export function runCommand(command, args, { allowAs, cwd, timeoutMs = 120_000, s
     let stderr = '';
     let timedOut = false;
     let settled = false;
-    const child = spawn(command, args, {
+    const [cmd, argv] = launchSpec(command, args);
+    const child = spawn(cmd, argv, {
       cwd,
       env: { ...process.env, ...env },
       shell: false,

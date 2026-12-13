@@ -8,14 +8,16 @@ import { Task, TestResult, Asset, Build, Approval, AgentRun } from '../src/model
 
 const has = (bin) => { try { execFileSync(bin, ['--version'], { stdio: 'ignore' }); return true; } catch { return false; } };
 const BPY = process.env.SEMIVRA_TEST_BLENDER_PYTHON;
-const ready = (await mongoAvailable()) && Boolean(BPY) && ['rojo', 'selene', 'stylua', 'lune'].every(has);
+// Either a bpy-enabled Python or a Blender executable can generate assets.
+const BLENDER = process.env.SEMIVRA_TEST_BLENDER;
+const ready = (await mongoAvailable()) && Boolean(BPY || BLENDER) && ['rojo', 'selene', 'stylua', 'lune'].every(has);
 const d = ready ? describe : describe.skip;
 
 d('end-to-end: concept to release candidate through the HTTP API', () => {
   let s;
   let api;
   beforeAll(async () => {
-    s = await startStudio({ settings: { paths: { blenderPython: BPY } } });
+    s = await startStudio({ settings: { paths: BPY ? { blenderPython: BPY } : { blender: BLENDER } } });
     await s.integrations.check('claude-code');
     const host = `127.0.0.1:${s.config.port}`;
     api = (method, url) => request(s.app)[method](url).set('Host', host).set('Authorization', 'Bearer test-token');

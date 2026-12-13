@@ -5,6 +5,7 @@ import readline from 'node:readline';
 import { AgentRun } from '../models/index.js';
 import { bus } from '../services/events.js';
 import { resolveAgentOptions } from '../lib/agentOptions.js';
+import { launchSpec } from '../lib/safeSpawn.js';
 
 export const AGENT_TOOLSETS = {
   base: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(ls*)'],
@@ -81,7 +82,8 @@ export function createClaudeRunner(config, settings) {
     const log = fs.createWriteStream(logFile, { flags: 'a' });
     const summary = { sessionId: null, isError: false, resultText: '', lastText: '', costUsd: null, numTurns: null, toolCalls: 0, gotResult: false };
 
-    const child = spawn(config.claude.bin, args, { cwd: project.directory, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'semivra-studio' } });
+    const [cmd, argv] = launchSpec(config.claude.bin, args);
+    const child = spawn(cmd, argv, { cwd: project.directory, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'semivra-studio' } });
     active.set(String(runDoc._id), child);
     runDoc.pid = child.pid;
     runDoc.status = 'running';
