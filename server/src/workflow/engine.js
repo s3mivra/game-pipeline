@@ -258,6 +258,8 @@ export function createEngine({ config, settings, executors }) {
     }, Math.max(1000, config.engine.leaseMs / 3));
     try {
       if (WRITE_TYPES.has(task.type)) await gitCheckpoint(project.directory, `checkpoint: before ${task.key} (attempt ${task.attempts})`).catch(() => null);
+      // A cancel that landed during the checkpoint must not start the task.
+      if (controller.signal.aborted) throw controller.signal.reason ?? new Error('Cancelled');
       const exec = executors[task.type];
       if (!exec) throw new Error(`No executor for task type ${task.type}`);
       const out = (await exec({ task, project, signal: controller.signal, engine: api })) ?? {};
