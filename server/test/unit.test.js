@@ -100,3 +100,24 @@ describe('validation schemas', () => {
     expect(AssetGenerate.safeParse({ generator: 'tree', name: 't', params: { x: { y: { z: 1 } } } }).success).toBe(false);
   });
 });
+
+describe('agent model/effort', async () => {
+  const { resolveAgentOptions, ModelId } = await import('../src/lib/agentOptions.js');
+  it('resolves role > project > default, ignoring blanks', () => {
+    const agents = { model: 'sonnet', effort: 'medium', roles: { 'qa-engineer': { model: 'haiku', effort: '' } } };
+    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentEffort: 'low' } }, agents })).toEqual({ model: 'haiku', effort: 'low' });
+    expect(resolveAgentOptions({ role: 'game-director', project: { production: { agentModel: 'opus' } }, agents })).toEqual({ model: 'opus', effort: 'medium' });
+    expect(resolveAgentOptions({ role: 'ui-designer', agents: {} })).toEqual({ model: undefined, effort: undefined });
+  });
+  it('passes --model/--effort only when set', () => {
+    const a = buildClaudeArgs({ prompt: 'p', agent: 'ui-designer', model: 'haiku', effort: 'low' });
+    expect(a.slice(a.indexOf('--model'), a.indexOf('--model') + 2)).toEqual(['--model', 'haiku']);
+    expect(a.slice(a.indexOf('--effort'), a.indexOf('--effort') + 2)).toEqual(['--effort', 'low']);
+    expect(buildClaudeArgs({ prompt: 'p' })).not.toContain('--effort');
+  });
+  it('rejects flag-like or malformed model ids', () => {
+    expect(ModelId.safeParse('--dangerously-skip-permissions').success).toBe(false);
+    expect(ModelId.safeParse('opus; rm').success).toBe(false);
+    expect(ModelId.safeParse('claude-sonnet-5-5').success).toBe(true);
+  });
+});

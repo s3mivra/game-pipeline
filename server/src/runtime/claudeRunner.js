@@ -4,6 +4,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { AgentRun } from '../models/index.js';
 import { bus } from '../services/events.js';
+import { resolveAgentOptions } from '../lib/agentOptions.js';
 
 export const AGENT_TOOLSETS = {
   base: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(ls*)'],
@@ -17,11 +18,12 @@ export const AGENT_TOOLSETS = {
   'build-engineer': ['Bash(rojo build*)', 'Bash(git log*)', 'Bash(git rev-parse*)'],
 };
 
-export function buildClaudeArgs({ prompt, agent, permissionMode = 'acceptEdits', model, resumeSessionId, mcpConfigPath }) {
+export function buildClaudeArgs({ prompt, agent, permissionMode = 'acceptEdits', model, effort, resumeSessionId, mcpConfigPath }) {
   const tools = [...AGENT_TOOLSETS.base, ...(AGENT_TOOLSETS[agent] ?? [])];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', permissionMode, '--allowedTools', tools.join(',')];
   if (agent) args.push('--agent', agent);
   if (model) args.push('--model', model);
+  if (effort) args.push('--effort', effort);
   if (resumeSessionId) args.push('--resume', resumeSessionId);
   if (mcpConfigPath) args.push('--mcp-config', mcpConfigPath);
   return args;
@@ -68,7 +70,7 @@ export function createClaudeRunner(config, settings) {
     const args = buildClaudeArgs({
       prompt, agent, resumeSessionId,
       permissionMode: settings.get('agents.permissionMode') ?? 'acceptEdits',
-      model: project.production?.agentModel || settings.get('agents.model'),
+      ...resolveAgentOptions({ role: agent, project, agents: settings.get('agents') }),
     });
     const runDoc = await AgentRun.create({
       project: project._id, task: task?._id, agent, attempt, status: 'starting', startedAt: new Date(),

@@ -22,6 +22,7 @@ const ProjectSchema = new Schema({
     requireStageApproval: { type: Boolean, default: false },
     maxTaskAttempts: { type: Number, min: 1, max: 5, default: 2 },
     agentModel: { type: String, maxlength: 80 },
+    agentEffort: { type: String, enum: ['', 'low', 'medium', 'high', 'xhigh', 'max'] },
   },
   assetSettings: {
     maxTriangles: { type: Number, min: 50, max: 20000, default: 2000 },

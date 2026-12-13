@@ -2,6 +2,7 @@ import { z } from 'zod';
 import mongoose from 'mongoose';
 import { TEMPLATES, ASSET_CATEGORIES } from '../models/enums.js';
 import { AppError } from './errors.js';
+import { ModelId, Effort } from './agentOptions.js';
 
 const text = (max) => z.string().trim().max(max);
 export const objectId = z.string().refine((s) => mongoose.isValidObjectId(s), 'Invalid id');
@@ -15,7 +16,7 @@ export const ProjectCreate = z.object({
   mechanics: z.array(text(300).min(1)).max(30).default([]),
   multiplayer: z.object({ mode: z.enum(['single', 'coop', 'pvp', 'mmo']), maxPlayers: z.number().int().min(1).max(700) }).partial().optional(),
   targetAudience: text(300).optional(),
-  production: z.object({ autoAdvance: z.boolean(), requireStageApproval: z.boolean(), maxTaskAttempts: z.number().int().min(1).max(5), agentModel: text(80) }).partial().optional(),
+  production: z.object({ autoAdvance: z.boolean(), requireStageApproval: z.boolean(), maxTaskAttempts: z.number().int().min(1).max(5), agentModel: ModelId, agentEffort: Effort }).partial().optional(),
   assetSettings: z.object({ maxTriangles: z.number().int().min(50).max(20000), reuseFirst: z.boolean(), exportFormats: z.array(z.enum(['fbx', 'obj'])).min(1) }).partial().optional(),
   startPipeline: z.boolean().default(false),
 }).strict();

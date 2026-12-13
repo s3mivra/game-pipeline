@@ -1,3 +1,4 @@
+import { resolveAgentOptions } from '../lib/agentOptions.js';
 import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -150,6 +151,7 @@ export function createApiRouter({ config, settings, projects, engine, integratio
       const s = stats.filter((x) => x._id.agent === role);
       return {
         role, description: meta.description ?? '', tools: (meta.tools ?? '').split(',').map((t) => t.trim()).filter(Boolean), instructions: fm?.[2]?.trim() ?? '',
+        defaults: resolveAgentOptions({ role, agents: settings.get('agents') }),
         runs: Object.fromEntries(s.map((x) => [x._id.status, x.n])), costUsd: s.reduce((a, x) => a + x.cost, 0),
       };
     }));

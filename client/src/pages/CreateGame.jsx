@@ -1,3 +1,4 @@
+import { ModelEffortPicker } from '../components/ModelEffortPicker.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Rocket } from 'lucide-react';
@@ -14,7 +15,7 @@ export default function CreateGame() {
   const [f, setF] = useState({
     name: '', concept: '', template: 'simulator', genre: TEMPLATES.simulator.genre, visualStyle: DEFAULT_STYLE,
     mechanics: TEMPLATES.simulator.mechanics.join('\n'), targetAudience: TEMPLATES.simulator.audience,
-    mpMode: 'coop', maxPlayers: 12, maxTaskAttempts: 2, agentModel: '', maxTriangles: 2000, reuseFirst: true, fbx: true, obj: true, startPipeline: true,
+    mpMode: 'coop', maxPlayers: 12, maxTaskAttempts: 2, agentModel: '', agentEffort: '', maxTriangles: 2000, reuseFirst: true, fbx: true, obj: true, startPipeline: true,
   });
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
   const pickTemplate = (t) => setF((s) => ({ ...s, template: t, genre: TEMPLATES[t].genre || s.genre, mechanics: TEMPLATES[t].mechanics.length ? TEMPLATES[t].mechanics.join('\n') : s.mechanics, targetAudience: TEMPLATES[t].audience || s.targetAudience }));
@@ -26,7 +27,7 @@ export default function CreateGame() {
         name: f.name, concept: f.concept, template: f.template, genre: f.genre || undefined, visualStyle: f.visualStyle,
         mechanics: f.mechanics.split('\n').map((m) => m.trim()).filter(Boolean), targetAudience: f.targetAudience || undefined,
         multiplayer: { mode: f.mpMode, maxPlayers: f.maxPlayers },
-        production: { maxTaskAttempts: f.maxTaskAttempts, ...(f.agentModel ? { agentModel: f.agentModel } : {}) },
+        production: { maxTaskAttempts: f.maxTaskAttempts, ...(f.agentModel ? { agentModel: f.agentModel } : {}), ...(f.agentEffort ? { agentEffort: f.agentEffort } : {}) },
         assetSettings: { maxTriangles: f.maxTriangles, reuseFirst: f.reuseFirst, exportFormats: [f.fbx && 'fbx', f.obj && 'obj'].filter(Boolean) },
         startPipeline: f.startPipeline,
       };
@@ -69,7 +70,7 @@ export default function CreateGame() {
           <Panel title="Production">
             <div className="space-y-3">
               <Field label="Max attempts per task" hint="Bounded retries; failures beyond this block the pipeline"><input type="number" min={1} max={5} className={inputCls} value={f.maxTaskAttempts} onChange={set('maxTaskAttempts')} /></Field>
-              <Field label="Agent model (optional)" hint="Passed to Claude Code --model; blank uses your default"><input maxLength={80} className={inputCls} value={f.agentModel} onChange={set('agentModel')} /></Field>
+              <Field label="Agent model and effort (optional)" hint="Applies to every agent in this project unless a role override is set in Settings"><ModelEffortPicker inheritLabel="default" value={{ model: f.agentModel, effort: f.agentEffort }} onChange={(v) => setF((s) => ({ ...s, agentModel: v.model ?? '', agentEffort: v.effort ?? '' }))} /></Field>
               <label className="flex items-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={f.startPipeline} onChange={set('startPipeline')} /> Start the pipeline immediately</label>
             </div>
           </Panel>

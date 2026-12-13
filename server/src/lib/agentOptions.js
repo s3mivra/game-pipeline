@@ -1,0 +1,26 @@
+import { z } from 'zod';
+
+/** Values accepted by `claude --effort` (Claude Code 2.1.x). */
+export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+/** Aliases documented by `claude --model`; full model ids are also accepted. */
+export const MODEL_ALIASES = ['sonnet', 'opus', 'haiku', 'fable'];
+export const AGENT_ROLES = ['game-director', 'technical-architect', '3d-asset-artist', 'environment-designer', 'gameplay-programmer', 'ui-designer', 'qa-engineer', 'build-engineer'];
+
+// Becomes a single argv element (no shell), but keep it to model-id characters so it can never look like a flag.
+export const ModelId = z.string().trim().max(80).regex(/^[a-z0-9][a-z0-9.\-_[\]]*$/i, 'Model must be an alias or model id').or(z.literal(''));
+export const Effort = z.enum(EFFORT_LEVELS).or(z.literal(''));
+export const ModelEffort = z.object({ model: ModelId.optional(), effort: Effort.optional() }).strict();
+
+/**
+ * Most specific non-empty value wins: role override > project > global default.
+ * Empty/undefined means "let Claude Code use its own default".
+ */
+export function resolveAgentOptions({ role, project, agents }) {
+  const roleOpt = agents?.roles?.[role] ?? {};
+  const prod = project?.production ?? {};
+  const pick = (...vals) => vals.find((v) => typeof v === 'string' && v.length > 0);
+  return {
+    model: pick(roleOpt.model, prod.agentModel, agents?.model),
+    effort: pick(roleOpt.effort, prod.agentEffort, agents?.effort),
+  };
+}
