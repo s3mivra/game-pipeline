@@ -121,3 +121,13 @@ describe('agent model/effort', async () => {
     expect(ModelId.safeParse('claude-sonnet-5-5').success).toBe(true);
   });
 });
+
+describe('settings defaults', () => {
+  it('ships the per-role model/effort split', async () => {
+    const { SettingsSchema } = await import('../src/services/settings.js');
+    const s = SettingsSchema.parse({});
+    expect(s.agents.roles['game-director']).toEqual({ model: 'opus', effort: 'medium' });
+    expect(s.agents.roles['build-engineer']).toEqual({ model: 'haiku', effort: 'low' });
+    expect(Object.keys(s.agents.roles)).toHaveLength(8);
+  });
+});

@@ -6,6 +6,21 @@ export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const MODEL_ALIASES = ['sonnet', 'opus', 'haiku', 'fable'];
 export const AGENT_ROLES = ['game-director', 'technical-architect', '3d-asset-artist', 'environment-designer', 'gameplay-programmer', 'ui-designer', 'qa-engineer', 'build-engineer'];
 
+/**
+ * Shipped per-role defaults: stronger model where planning quality compounds downstream,
+ * cheaper model/effort for mechanical or tightly-scoped roles. Users can change any of them.
+ */
+export const DEFAULT_ROLE_OPTIONS = Object.freeze({
+  'game-director': { model: 'opus', effort: 'medium' },
+  'technical-architect': { model: 'opus', effort: 'medium' },
+  'gameplay-programmer': { model: 'sonnet', effort: 'medium' },
+  'environment-designer': { model: 'sonnet', effort: 'low' },
+  'ui-designer': { model: 'sonnet', effort: 'low' },
+  'qa-engineer': { model: 'sonnet', effort: 'low' },
+  '3d-asset-artist': { model: 'haiku', effort: 'low' },
+  'build-engineer': { model: 'haiku', effort: 'low' },
+});
+
 // Becomes a single argv element (no shell), but keep it to model-id characters so it can never look like a flag.
 export const ModelId = z.string().trim().max(80).regex(/^[a-z0-9][a-z0-9.\-_[\]]*$/i, 'Model must be an alias or model id').or(z.literal(''));
 export const Effort = z.enum(EFFORT_LEVELS).or(z.literal(''));

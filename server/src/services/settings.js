@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
-import { AGENT_ROLES, ModelId, Effort, ModelEffort } from '../lib/agentOptions.js';
+import { AGENT_ROLES, ModelId, Effort, ModelEffort, DEFAULT_ROLE_OPTIONS } from '../lib/agentOptions.js';
 
 const PathStr = z.string().max(500).refine((s) => !s.includes('\0') && path.isAbsolute(s), 'Must be an absolute path').or(z.literal(''));
 export const SettingsSchema = z.object({
@@ -10,9 +10,9 @@ export const SettingsSchema = z.object({
     permissionMode: z.enum(['acceptEdits', 'default', 'plan']).default('acceptEdits'),
     model: ModelId.optional(),
     effort: Effort.optional(),
-    roles: z.record(z.enum(AGENT_ROLES), ModelEffort).default({}),
-  }).default({}),
-  engine: z.object({ paused: z.boolean().default(false) }).default({}),
+    roles: z.record(z.enum(AGENT_ROLES), ModelEffort).default(() => structuredClone(DEFAULT_ROLE_OPTIONS)),
+  }).prefault({}),
+  engine: z.object({ paused: z.boolean().default(false) }).prefault({}),
 }).strict();
 
 /** Settings persisted as JSON in the data root (not in Mongo so they work before the DB connects). */
