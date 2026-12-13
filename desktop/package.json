@@ -10,12 +10,33 @@
   "build": {
     "appId": "dev.semivra.studio",
     "productName": "Semivra Game Studio",
-    "files": ["main.cjs", "preload.cjs"],
-    "extraResources": [
-      { "from": "../server", "to": "server", "filter": ["**/*", "!test/**"] },
-      { "from": "../client/dist", "to": "client/dist" },
-      { "from": "../studio", "to": "studio" }
+    "files": [
+      "main.cjs",
+      "preload.cjs"
     ],
-    "win": { "target": "nsis" }
+    "extraResources": [
+      {
+        "from": "../server",
+        "to": "server",
+        "filter": [
+          "**/*",
+          "!test/**"
+        ]
+      },
+      {
+        "from": "../client/dist",
+        "to": "client/dist"
+      },
+      {
+        "from": "../studio",
+        "to": "studio"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
   }
 }
