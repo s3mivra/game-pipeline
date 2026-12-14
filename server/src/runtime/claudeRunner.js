@@ -6,7 +6,7 @@ import { AgentRun } from '../models/index.js';
 import { bus } from '../services/events.js';
 import { resolveAgentOptions } from '../lib/agentOptions.js';
 import { launchSpec } from '../lib/safeSpawn.js';
-import { usageFromResult } from '../lib/usage.js';
+import { usageFromResult, limitsFromEvent } from '../lib/usage.js';
 
 export const AGENT_TOOLSETS = {
   base: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(ls*)'],
@@ -34,6 +34,10 @@ export function buildClaudeArgs({ prompt, agent, permissionMode = 'acceptEdits',
 /** Interprets one stream-json line, mutating the run summary. Exported for tests. */
 export function applyStreamEvent(summary, evt) {
   if (evt.session_id) summary.sessionId = evt.session_id;
+  if (evt.type === 'rate_limit_event') {
+    const l = limitsFromEvent(evt);
+    if (l) { summary.limits ??= { start: l }; summary.limits.end = l; }
+  }
   if (evt.type === 'result') {
     summary.isError = Boolean(evt.is_error) || (evt.subtype && evt.subtype !== 'success');
     summary.resultText = typeof evt.result === 'string' ? evt.result : summary.resultText;
@@ -64,7 +68,7 @@ function describe(evt) {
  * Runs one headless Claude Code session. Health is judged by stream activity + exit status,
  * never by mere process existence.
  */
-export function createClaudeRunner(config, settings) {
+export function createClaudeRunner(config, settings, { onLimits } = {}) {
   const active = new Map(); // runId -> child
 
   async function run({ project, task, agent, prompt, attempt, signal, timeoutMs, resumeSessionId }) {
@@ -112,6 +116,7 @@ export function createClaudeRunner(config, settings) {
       // Partial-token deltas duplicate the complete `assistant` messages; keep logs compact.
       if (evt.type !== 'stream_event') log.write(`${line}\n`);
       applyStreamEvent(summary, evt);
+      if (evt.type === 'rate_limit_event') onLimits?.(summary.limits.end);
       const text = describe(evt);
       if (text) bus.emit('agentOutput', { run: runDoc._id, project: project._id, task: task?._id, agent, text });
       const now = Date.now();
@@ -142,7 +147,7 @@ export function createClaudeRunner(config, settings) {
     }
     Object.assign(runDoc, {
       status, endedAt: new Date(), exitCode: exit.code, sessionId: summary.sessionId, resultText: (summary.resultText || summary.lastText).slice(0, 20_000),
-      costUsd: summary.costUsd, numTurns: summary.numTurns, usage: summary.usage, error: error ? { ...error, at: new Date() } : undefined,
+      costUsd: summary.costUsd, numTurns: summary.numTurns, usage: summary.usage, limits: summary.limits, error: error ? { ...error, at: new Date() } : undefined,
     });
     await runDoc.save();
     bus.emit('agentRun', { _id: runDoc._id, project: project._id, task: task?._id, agent, status });

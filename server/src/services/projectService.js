@@ -30,6 +30,7 @@ export function createProjectService(config) {
     await fs.mkdir(path.join(dir, '.claude'), { recursive: true });
     await fs.cp(path.join(config.studioRoot, 'agents'), path.join(dir, '.claude', 'agents'), { recursive: true });
     await fs.cp(path.join(config.studioRoot, 'skills'), path.join(dir, '.claude', 'skills'), { recursive: true });
+    await fs.cp(path.join(config.studioRoot, 'docs'), path.join(dir, '.claude', 'docs'), { recursive: true });
     await fs.writeFile(path.join(dir, 'CLAUDE.md'), renderClaudeMd(project));
     await fs.writeFile(path.join(dir, 'project.json'), JSON.stringify(briefOf(project), null, 2));
     await fs.writeFile(path.join(dir, '.gitignore'), 'logs/\nbuilds/*.rbxl*\n*.blend1\n');

@@ -2,7 +2,7 @@ import { Server } from 'socket.io';
 import crypto from 'node:crypto';
 import { bus } from './services/events.js';
 
-const EVENTS = ['activity', 'task', 'stage', 'pipeline', 'agentRun', 'agentOutput', 'taskOutput', 'integration', 'approval', 'build', 'testResult'];
+const EVENTS = ['activity', 'task', 'stage', 'pipeline', 'agentRun', 'agentOutput', 'taskOutput', 'integration', 'approval', 'build', 'testResult', 'planLimits'];
 
 export function attachSockets(httpServer, config) {
   const io = new Server(httpServer, { serveClient: false, cors: { origin: [`http://127.0.0.1:${config.port}`, 'http://localhost:5173', 'http://127.0.0.1:5173'] } });

@@ -7,6 +7,7 @@ import { createReferenceService } from './services/referenceService.js';
 import { createIntegrationService } from './services/integrations/integrationService.js';
 import { createAssetService } from './services/assetService.js';
 import { createClaudeRunner } from './runtime/claudeRunner.js';
+import { createPlanLimits } from './services/planLimits.js';
 import { createExecutors } from './workflow/executors/index.js';
 import { createEngine } from './workflow/engine.js';
 import { seedWorkflows } from './workflow/definitions.js';
@@ -22,7 +23,8 @@ export async function bootstrap(config, { listen = true, startEngine = true, che
   await seedWorkflows();
   const settings = await createSettings(config);
   const integrations = overrides.integrations ?? createIntegrationService(config, settings);
-  const runner = overrides.runner ?? createClaudeRunner(config, settings);
+  const planLimits = overrides.planLimits ?? createPlanLimits(config);
+  const runner = overrides.runner ?? createClaudeRunner(config, settings, { onLimits: (l) => planLimits.update(l).catch(() => {}) });
   const assets = createAssetService(config, settings);
   const projects = createProjectService(config);
   const references = createReferenceService();
@@ -33,7 +35,7 @@ export async function bootstrap(config, { listen = true, startEngine = true, che
   const recovered = await engine.recover();
   if (recovered || interruptedRuns?.modifiedCount) await logActivity({ source: 'engine', level: 'warn', message: `Startup recovery: ${recovered} task(s) requeued, ${interruptedRuns?.modifiedCount ?? 0} agent run(s) marked interrupted` });
 
-  const deps = { config, settings, projects, engine, integrations, assets, runner, references };
+  const deps = { config, settings, projects, engine, integrations, assets, runner, references, planLimits };
   const app = createApp(deps);
   const server = http.createServer(app);
   let sockets = null;

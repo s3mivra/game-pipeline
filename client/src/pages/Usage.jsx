@@ -72,7 +72,7 @@ export default function Usage() {
             <p className="mb-1 text-[11px] uppercase tracking-wide text-neutral-400">Model and effort for every agent</p>
             <ModelEffortPicker inheritLabel="from Settings" value={pick} onChange={(v) => setPick((s) => ({ ...s, ...v }))} />
           </div>
-          {est.error ? <ErrorBanner error={est.error} /> : !est.data ? <Loading /> : <EstimateView estimate={est.data} />}
+          {est.error ? <ErrorBanner error={est.error} /> : !est.data ? <Loading /> : <EstimateView estimate={est.data} onChecked={est.refresh} />}
         </Panel>
         <p className="text-[11px] text-neutral-500">{USAGE_NOTE}</p>
       </div>

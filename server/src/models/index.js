@@ -122,6 +122,8 @@ const AgentRunSchema = new Schema({
   usage: { inputTokens: Number, outputTokens: Number, cacheReadTokens: Number, cacheCreationTokens: Number },
   model: String,
   effort: String,
+  // Plan utilization (0..1) of the 5-hour and 7-day windows, first and last reading during the run.
+  limits: { type: Schema.Types.Mixed },
   logFile: String,
   error: errorInfo,
 }, opts);
@@ -154,6 +156,7 @@ const AssetVersionSchema = new Schema({
   triCount: Number,
   materials: [String],
   validation: { passed: Boolean, issues: [String], warnings: [String] },
+  stats: { type: Schema.Types.Mixed },
   createdByRun: { type: ObjectId, ref: 'AgentRun' },
   notes: String,
 }, opts);

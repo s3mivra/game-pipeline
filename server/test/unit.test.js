@@ -138,30 +138,86 @@ describe('settings defaults', () => {
 });
 
 describe('usage', async () => {
-  const { usageFromResult, totalTokens, estimateProject, BASELINE_PER_TASK } = await import('../src/lib/usage.js');
+  const { usageFromResult, totalTokens, estimateProject, BASELINE_PER_TASK, limitsFromEvent, calibrate, costOf, familyOf, DEFAULT_PCT_PER_USD } = await import('../src/lib/usage.js');
   const { ROBLOX_DEFAULT } = await import('../src/workflow/definitions.js');
-  it('reads token usage from a result event', () => {
+  const est = (o = {}) => estimateProject({ definition: ROBLOX_DEFAULT, agents: { roles: {} }, ...o });
+  const prod = (model, effort) => ({ production: { agentModel: model ?? '', agentEffort: effort ?? '' } });
+
+  it('reads token usage and plan windows from stream events', () => {
     const u = usageFromResult({ input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100 });
     expect(u).toEqual({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 100, cacheCreationTokens: 0 });
     expect(totalTokens(u)).toBe(115);
     expect(usageFromResult(undefined)).toBeUndefined();
     const s = applyStreamEvent({}, { type: 'result', subtype: 'success', usage: { input_tokens: 1, output_tokens: 2 } });
     expect(s.usage.outputTokens).toBe(2);
+    const evt = { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.81, resetsAt: 1797227400, status: 'allowed' }, seven_day: { utilization: 0.48, resetsAt: 1797508800 } } } };
+    expect(limitsFromEvent(evt).fiveHour.utilization).toBe(0.81);
+    const r = applyStreamEvent({}, evt);
+    applyStreamEvent(r, { ...evt, rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.83, resetsAt: 1797227400 } } } });
+    expect([r.limits.start.fiveHour.utilization, r.limits.end.fiveHour.utilization]).toEqual([0.81, 0.83]);
   });
-  it('estimates from baselines scaled by effort, then from history', () => {
-    const agents = { roles: {} };
-    const med = estimateProject({ definition: ROBLOX_DEFAULT, project: { production: { agentEffort: 'medium' } }, agents });
+
+  it('prices by model family', () => {
+    expect(familyOf('claude-opus-5-5')).toBe('opus');
+    expect(familyOf(undefined)).toBe('sonnet');
+    const t = { totalTokens: 1_000_000, outputTokens: 20_000 };
+    expect(costOf('haiku', t)).toBeLessThan(costOf('sonnet', t));
+    expect(costOf('opus', t)).toBeCloseTo(costOf('sonnet', t) * 2, 5);
+  });
+
+  it('follows every Create Game option', () => {
+    const med = est({ project: prod('sonnet', 'medium') });
     expect(med.basis).toBe('baseline');
-    expect(med.agentRuns).toBe(med.tasks.length);
     expect(med.tasks.find((t) => t.agent === 'game-director').totalTokens).toBe(BASELINE_PER_TASK['game-director'].totalTokens);
-    const low = estimateProject({ definition: ROBLOX_DEFAULT, project: { production: { agentEffort: 'low' } }, agents });
-    expect(low.totals.totalTokens).toBeLessThan(med.totals.totalTokens);
+    expect(est({ project: prod('sonnet', 'low') }).totals.totalTokens).toBeLessThan(med.totals.totalTokens);
+    expect(est({ project: prod('sonnet', 'high') }).totals.totalTokens).toBeGreaterThan(med.totals.totalTokens);
+    // Model changes price, not size.
+    const haiku = est({ project: prod('haiku', 'medium') });
+    expect(haiku.totals.totalTokens).toBe(med.totals.totalTokens);
+    expect(haiku.totals.costUsd).toBeLessThan(med.totals.costUsd / 10);
+    expect(est({ project: prod('sonnet', 'medium'), scope: { mechanics: 8 } }).totals.totalTokens).toBeGreaterThan(med.totals.totalTokens);
+    expect(est({ project: prod('sonnet', 'medium'), scope: { mechanics: 2 } }).totals.totalTokens).toBeLessThan(med.totals.totalTokens);
+    expect(est({ project: prod('sonnet', 'medium'), scope: { references: 3 } }).totals.totalTokens).toBeGreaterThan(med.totals.totalTokens);
+    expect(est({ project: prod('sonnet', 'medium'), scope: { maxAttempts: 3 } }).worstCase.totalTokens).toBe(3 * (med.totals.totalTokens + med.repairs.totalTokens));
     expect(med.repairs.maxRuns).toBeGreaterThan(0);
     expect(med.low.totalTokens).toBeLessThan(med.totals.totalTokens);
     expect(med.high.totalTokens).toBeGreaterThan(med.totals.totalTokens);
-    const hist = estimateProject({ definition: ROBLOX_DEFAULT, project: {}, agents, history: { 'game-director': { runs: 3, avgTotalTokens: 1234, avgOutputTokens: 50, avgCostUsd: 0.1 } } });
-    const gd = hist.tasks.find((t) => t.agent === 'game-director');
-    expect(gd).toMatchObject({ source: 'history', basedOnRuns: 3, totalTokens: 1234, costUsd: 0.1 });
-    expect(hist.basis).toBe('mixed');
+  });
+
+  it('uses measured history for the same model, and rescales another model by price', () => {
+    const history = { 'game-director': { opus: { runs: 3, avgTotalTokens: 1234, avgOutputTokens: 50, avgCostUsd: 0.1 } } };
+    const same = est({ project: prod('opus', 'medium'), history }).tasks.find((t) => t.agent === 'game-director');
+    expect(same).toMatchObject({ source: 'history', basedOnRuns: 3, totalTokens: 1234, costUsd: 0.1 });
+    const other = est({ project: prod('haiku', 'medium'), history }).tasks.find((t) => t.agent === 'game-director');
+    expect(other).toMatchObject({ source: 'history-other-model', totalTokens: 1234 });
+    expect(other.costUsd).toBeLessThan(0.1);
+  });
+
+  it('turns cost into session and weekly percentages', () => {
+    const limits = { plan: 'pro', pctPerUsd: DEFAULT_PCT_PER_USD.pro, current: { fiveHour: { utilization: 0.81, resetsAt: new Date() }, sevenDay: { utilization: 0.48 } } };
+    const e = est({ project: prod('sonnet', 'medium'), limits });
+    expect(e.limits.fiveHour.estimatedPct).toBeCloseTo(e.totals.costUsd * 20, 5);
+    expect(e.limits.fiveHour.usedNowPct).toBeCloseTo(81, 5);
+    expect(e.limits.fiveHour.fitsNow).toBe(e.limits.fiveHour.estimatedPct <= 19);
+    expect(e.limits.fiveHour.windowsNeeded).toBe(Math.max(1, Math.ceil(e.limits.fiveHour.estimatedPct / 100)));
+    expect(est({ project: prod('sonnet', 'medium') }).limits).toBeUndefined();
+  });
+
+  it('calibrates % per dollar from runs within one window', () => {
+    const w = (u, r = 1) => ({ fiveHour: { utilization: u, resetsAt: r }, sevenDay: { utilization: u / 10, resetsAt: 9 } });
+    const runs = [{ costUsd: 1, limits: { start: w(0.1), end: w(0.2) } }, { costUsd: 1.5, limits: { start: w(0.2), end: w(0.35) } }, { costUsd: 5, limits: { start: w(0.9, 1), end: w(0.05, 2) } }];
+    const c = calibrate(runs, DEFAULT_PCT_PER_USD.pro);
+    expect(c.calibrated).toBe(true);
+    expect(c.fiveHour).toBeCloseTo(25 / 2.5, 5);
+    expect(calibrate([], DEFAULT_PCT_PER_USD.pro)).toMatchObject({ fiveHour: 20, calibrated: false });
+  });
+});
+
+describe('project brief', async () => {
+  const { ProjectCreate } = await import('../src/lib/validation.js');
+  it('forces single player to one player', () => {
+    const base = { name: 'Solo', concept: 'A single player puzzle adventure on floating islands.' };
+    expect(ProjectCreate.parse({ ...base, multiplayer: { mode: 'single', maxPlayers: 12 } }).multiplayer).toEqual({ mode: 'single', maxPlayers: 1 });
+    expect(ProjectCreate.parse({ ...base, multiplayer: { mode: 'coop', maxPlayers: 12 } }).multiplayer.maxPlayers).toBe(12);
   });
 });

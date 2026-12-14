@@ -1,6 +1,6 @@
 import { LIMITS as REF_LIMITS, ACCEPTED_EXTENSIONS, ReferenceLink, ReferenceUploadMeta } from '../services/referenceService.js';
 import { resolveAgentOptions, ModelId, Effort } from '../lib/agentOptions.js';
-import { estimateProject } from '../lib/usage.js';
+import { estimateProject, calibrate, familyOf, DEFAULT_PCT_PER_USD } from '../lib/usage.js';
 import { z } from 'zod';
 import express from 'express';
 import fs from 'node:fs/promises';
@@ -13,7 +13,9 @@ import { AGENT_ROLES } from '../models/enums.js';
 import { AppError } from '../lib/errors.js';
 import { resolveInside } from '../lib/paths.js';
 import { asyncH } from '../middleware/security.js';
-import { parse, objectId, ProjectCreate, ProjectUpdate, AssetGenerate, AssetNewVersion, Decision } from '../lib/validation.js';
+import { parse, objectId, ProjectCreate, ProjectUpdate, AssetGenerate, AssetNewVersion, KitPreview, Decision } from '../lib/validation.js';
+import { buildKit } from '../lib/kit/index.js';
+import { renderPreview } from '../lib/kit/export.js';
 import { getWorkflow, ROBLOX_DEFAULT } from '../workflow/definitions.js';
 import { logActivity } from '../services/events.js';
 import { dbState } from '../db/connect.js';
@@ -25,7 +27,7 @@ const IMG_TYPE = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jp
 const oid = (v) => new mongoose.Types.ObjectId(parse(objectId, v));
 const limitOf = (v, d = 50, max = 500) => Math.min(max, Math.max(1, Number.parseInt(v, 10) || d));
 
-export function createApiRouter({ config, settings, projects, engine, integrations, assets, runner, references }) {
+export function createApiRouter({ config, settings, projects, engine, integrations, assets, runner, references, planLimits }) {
   const r = express.Router();
 
   async function projectFile(projectId, rel, { allowDirs = READABLE_DIRS } = {}) {
@@ -174,11 +176,36 @@ export function createApiRouter({ config, settings, projects, engine, integratio
   } });
   const ENDED = { status: { $in: ['succeeded', 'failed', 'timed_out', 'cancelled'] } };
 
-  /** Per-role averages over successful runs that reported usage: the basis of estimates. */
+  /** Per role and model family, averages over successful runs that reported usage: the basis of estimates. */
   async function roleHistory() {
-    const rows = await AgentRun.aggregate([{ $match: { status: 'succeeded', usage: { $ne: null } } }, usageGroup('$agent')]);
-    return Object.fromEntries(rows.map((r) => [r._id, { runs: r.runs, avgTotalTokens: r.totalTokens / r.runs, avgOutputTokens: r.outputTokens / r.runs, avgCostUsd: r.costUsd / r.runs }]));
+    const rows = await AgentRun.aggregate([{ $match: { status: 'succeeded', usage: { $ne: null } } }, usageGroup({ agent: '$agent', model: { $ifNull: ['$model', ''] } })]);
+    const out = {};
+    for (const r of rows) {
+      const fam = familyOf(r._id.model);
+      const cur = (out[r._id.agent] ??= {})[fam] ?? { runs: 0, total: 0, output: 0, cost: 0 };
+      cur.runs += r.runs; cur.total += r.totalTokens; cur.output += r.outputTokens; cur.cost += r.costUsd;
+      out[r._id.agent][fam] = cur;
+    }
+    for (const fams of Object.values(out)) {
+      for (const [f, c] of Object.entries(fams)) fams[f] = { runs: c.runs, avgTotalTokens: c.total / c.runs, avgOutputTokens: c.output / c.runs, avgCostUsd: c.cost / c.runs };
+    }
+    return out;
   }
+
+  /** Current plan windows plus % per API-equivalent dollar, calibrated from runs once there is enough data. */
+  async function limitsContext() {
+    const status = await planLimits?.get().catch(() => null);
+    const plan = status?.plan ?? 'pro';
+    const runs = await AgentRun.find({ 'limits.start': { $exists: true }, costUsd: { $gt: 0 } }, { limits: 1, costUsd: 1 }).sort({ startedAt: -1 }).limit(500).lean();
+    return { plan, subscription: status?.subscription ?? null, current: status?.current ?? null, checkedAt: status?.checkedAt ?? null, pctPerUsd: calibrate(runs, DEFAULT_PCT_PER_USD[plan]) };
+  }
+  const ScopeQuery = z.object({
+    model: ModelId.optional(), effort: Effort.optional(),
+    mechanics: z.coerce.number().int().min(0).max(50).optional(),
+    references: z.coerce.number().int().min(0).max(50).optional(),
+    maxAttempts: z.coerce.number().int().min(1).max(5).optional(),
+    multiplayer: z.enum(['single', 'coop', 'pvp', 'mmo']).optional(),
+  });
   const workflowOf = async (p) => (await getWorkflow(p?.workflow?.key ?? 'roblox-default', p?.workflow?.version)) ?? ROBLOX_DEFAULT;
 
   r.get('/usage', asyncH(async (req, res) => {
@@ -200,11 +227,19 @@ export function createApiRouter({ config, settings, projects, engine, integratio
     });
   }));
 
+  r.get('/usage/limits', asyncH(async (_req, res) => res.json(await limitsContext())));
+  // Spends one tiny Haiku request to read the plan's current windows.
+  r.post('/usage/limits/check', asyncH(async (_req, res) => {
+    try { await planLimits.check(); } catch (e) { throw AppError.badRequest(e.message); }
+    res.json(await limitsContext());
+  }));
+
   // Estimate for a game not created yet, with the model/effort it would get.
   r.get('/usage/estimate', asyncH(async (req, res) => {
-    const q = parse(z.object({ model: ModelId.optional(), effort: Effort.optional() }), req.query);
+    const q = parse(ScopeQuery, req.query);
     const project = { production: { agentModel: q.model ?? '', agentEffort: q.effort ?? '' } };
-    res.json(estimateProject({ definition: await workflowOf(null), project, agents: settings.get('agents'), history: await roleHistory() }));
+    const scope = { mechanics: q.mechanics, references: q.references, maxAttempts: q.maxAttempts, multiplayer: q.multiplayer };
+    res.json(estimateProject({ definition: await workflowOf(null), project, agents: settings.get('agents'), history: await roleHistory(), scope, limits: await limitsContext() }));
   }));
 
   r.get('/projects/:id/usage', asyncH(async (req, res) => {
@@ -213,7 +248,9 @@ export function createApiRouter({ config, settings, projects, engine, integratio
       AgentRun.aggregate([{ $match: { project: p._id, ...ENDED } }, usageGroup(null)]),
       AgentRun.aggregate([{ $match: { project: p._id, ...ENDED } }, usageGroup('$agent'), { $sort: { totalTokens: -1 } }]),
     ]);
-    const estimate = estimateProject({ definition: await workflowOf(p), project: p, agents: settings.get('agents'), history: await roleHistory() });
+    const refs = (await references.list(p).catch(() => [])).length;
+    const scope = { mechanics: p.mechanics?.length, references: refs, maxAttempts: p.production?.maxTaskAttempts, multiplayer: p.multiplayer?.mode };
+    const estimate = estimateProject({ definition: await workflowOf(p), project: p, agents: settings.get('agents'), history: await roleHistory(), scope, limits: await limitsContext() });
     res.json({ actual: actual[0] ?? null, byRole: byRole.map((x) => ({ ...x, role: x._id })), estimate });
   }));
 
@@ -263,6 +300,20 @@ export function createApiRouter({ config, settings, projects, engine, integratio
     const body = parse(AssetGenerate, req.body);
     const out = await assets.generate(body);
     res.status(out.reused ? 200 : 201).json({ reused: out.reused, asset: await assets.get(out.asset.assetId) });
+  }));
+  // Live preview of a kit recipe: nothing is written to disk.
+  r.post('/assets/kit/preview', asyncH(async (req, res) => {
+    const body = parse(KitPreview, req.body);
+    let built;
+    try { built = buildKit(body.recipe, { palette: body.palette }); } catch (err) {
+      if (err.code === 'KIT_SYNTAX') return res.json({ ok: false, error: err.message });
+      throw err;
+    }
+    const [x, z, y] = [built.bounds.size[0], built.bounds.size[1], built.bounds.size[2]];
+    res.json({
+      ok: true, tris: built.tris, dimensions: { x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) }, warnings: built.warnings, stats: built.stats,
+      png: `data:image/png;base64,${renderPreview(built.faces, built.bounds, { size: 256 }).toString('base64')}`,
+    });
   }));
   r.get('/assets/:assetId', asyncH(async (req, res) => res.json(await assets.get(String(req.params.assetId)))));
   r.post('/assets/:assetId/versions', asyncH(async (req, res) => res.status(201).json(await assets.newVersion(String(req.params.assetId), parse(AssetNewVersion, req.body)))));

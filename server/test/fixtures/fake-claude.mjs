@@ -27,7 +27,8 @@ const files = {
   architecture: () => {
     write('docs/ARCHITECTURE.md', '# Architecture\n\n## Systems\nx\n## Networking and Remotes\nx\n## Data Persistence\nx\n## Performance Budgets\nx\n');
     write('docs/task-plan.json', JSON.stringify({ tasks: [{ key: 'currency', title: 'Currency', owner: 'gameplay-programmer', dependsOn: [], files: [] }] }));
-    write('docs/asset-manifest.json', JSON.stringify({ assets: [
+    write('docs/asset-manifest.json', JSON.stringify({ palette: { accent: '#ffd23f' }, assets: [
+      { name: 'Coin', kit: 'cyl(1,.25,20) | bevel(.06) | rot(90,0,0) | color(gold) + star(5,.55,.25,.1) | rot(90,0,0) | move(0,0,.15) | color(accent) | mirror(z)', category: 'props', tags: ['pickup'] },
       { name: 'Cottage', generator: 'building', params: { floors: 1, seed: 7 }, tags: ['village'] },
       { name: 'Pine', generator: 'tree', params: { style: 'pine', seed: 2 }, tags: ['nature'] },
       { name: 'Pine', generator: 'tree', params: { style: 'pine', seed: 2 }, tags: ['nature'] },
@@ -62,4 +63,5 @@ if (/check failed/.test(prompt) && fs.existsSync('game/src/shared/Rewards.luau')
   files[key]();
 }
 emit({ type: 'assistant', session_id: sessionId, message: { content: [{ type: 'tool_use', name: 'Write', input: {} }, { type: 'text', text }] } });
+emit({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { five_hour: { utilization: 0.2, resetsAt: 1900000000, status: 'allowed' }, seven_day: { utilization: 0.1, resetsAt: 1900500000, status: 'allowed' } } } });
 emit({ type: 'result', subtype: 'success', is_error: false, result: `${agent}: ${text}`, session_id: sessionId, total_cost_usd: 0.05, num_turns: 2, usage: { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 5000, cache_creation_input_tokens: 300 } });

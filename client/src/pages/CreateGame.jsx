@@ -10,6 +10,7 @@ import { ModelEffortPicker } from '../components/ModelEffortPicker.jsx';
 import { ReferenceDraft } from '../components/ReferenceSamples.jsx';
 import { uploadDrafts } from '../lib/references.js';
 
+const DEFAULT_PLAYERS = { coop: 12, pvp: 16, mmo: 50 };
 const DEFAULT_STYLE = 'Low-poly stylized, flat shading, simple geometry, consistent colors, minimal textures, reusable materials, optimized polygon counts';
 
 export default function CreateGame() {
@@ -21,7 +22,11 @@ export default function CreateGame() {
     mechanics: TEMPLATES.simulator.mechanics.join('\n'), targetAudience: TEMPLATES.simulator.audience,
     mpMode: 'coop', maxPlayers: 12, maxTaskAttempts: 2, agentModel: '', agentEffort: '', maxTriangles: 2000, reuseFirst: true, fbx: true, obj: true, startPipeline: true,
   });
-  const estQs = new URLSearchParams(Object.entries({ model: f.agentModel, effort: f.agentEffort }).filter(([, v]) => v)).toString();
+  const mechanicsCount = f.mechanics.split('\n').filter((m) => m.trim()).length;
+  const estQs = new URLSearchParams(Object.entries({
+    model: f.agentModel, effort: f.agentEffort, mechanics: mechanicsCount, references: refs.files.length + refs.links.length,
+    maxAttempts: f.maxTaskAttempts, multiplayer: f.mpMode,
+  }).filter(([, v]) => v !== '' && v != null)).toString();
   const estimate = useApi(`/usage/estimate${estQs ? `?${estQs}` : ''}`);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
   const pickTemplate = (t) => setF((s) => ({ ...s, template: t, genre: TEMPLATES[t].genre || s.genre, mechanics: TEMPLATES[t].mechanics.length ? TEMPLATES[t].mechanics.join('\n') : s.mechanics, targetAudience: TEMPLATES[t].audience || s.targetAudience }));
@@ -72,8 +77,8 @@ export default function CreateGame() {
               <Field label="Visual style"><textarea rows={2} maxLength={2000} className={inputCls} value={f.visualStyle} onChange={set('visualStyle')} /></Field>
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Platform"><input className={inputCls} value="Roblox" disabled /></Field>
-                <Field label="Multiplayer"><select className={inputCls} value={f.mpMode} onChange={set('mpMode')}><option value="single">Single player</option><option value="coop">Co-op</option><option value="pvp">PvP</option><option value="mmo">Large server</option></select></Field>
-                <Field label="Max players"><input type="number" min={1} max={700} className={inputCls} value={f.maxPlayers} onChange={set('maxPlayers')} /></Field>
+                <Field label="Multiplayer"><select className={inputCls} value={f.mpMode} onChange={(e) => { const mode = e.target.value; setF((s) => ({ ...s, mpMode: mode, maxPlayers: mode === 'single' ? 1 : s.mpMode === 'single' ? DEFAULT_PLAYERS[mode] : s.maxPlayers })); }}><option value="single">Single player</option><option value="coop">Co-op</option><option value="pvp">PvP</option><option value="mmo">Large server</option></select></Field>
+                <Field label="Max players" hint={f.mpMode === 'single' ? 'Single player is always 1' : undefined}><input type="number" min={f.mpMode === 'single' ? 1 : 2} max={700} className={`${inputCls} disabled:opacity-50`} value={f.maxPlayers} disabled={f.mpMode === 'single'} onChange={set('maxPlayers')} /></Field>
               </div>
               <Field label="Target audience"><input maxLength={300} className={inputCls} value={f.targetAudience} onChange={set('targetAudience')} /></Field>
             </div>
@@ -89,7 +94,7 @@ export default function CreateGame() {
             </div>
           </Panel>
           <Panel title="Estimated usage">
-            {estimate.data ? <EstimateView estimate={estimate.data} compact /> : <p className="text-xs text-neutral-500">{estimate.error ? estimate.error.message : 'Estimating…'}</p>}
+            {estimate.data ? <EstimateView estimate={estimate.data} compact onChecked={estimate.refresh} /> : <p className="text-xs text-neutral-500">{estimate.error ? estimate.error.message : 'Estimating…'}</p>}
           </Panel>
           <Panel title="Asset generation">
             <div className="space-y-3">

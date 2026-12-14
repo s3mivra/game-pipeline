@@ -17,7 +17,7 @@ export const ROBLOX_DEFAULT = {
     { key: 'technical', name: 'Technical Design', order: 2, tasks: [
       { key: 'architecture', title: 'Architecture, task plan and asset manifest', type: 'agent', agent: 'technical-architect', dependsOn: ['gdd-verify'], timeoutMs: 25 * MIN,
         artifacts: ['docs/ARCHITECTURE.md', 'docs/task-plan.json', 'docs/asset-manifest.json'],
-        params: { prompt: 'Using docs/GDD.md and the StudioCore modules in game/src/shared/StudioCore, write docs/ARCHITECTURE.md, docs/task-plan.json and docs/asset-manifest.json following your instructions.' } },
+        params: { prompt: 'Using docs/GDD.md and the StudioCore modules in game/src/shared/StudioCore, write docs/ARCHITECTURE.md, docs/task-plan.json and docs/asset-manifest.json following your instructions. Write the asset manifest as kit recipes (see .claude/docs/KIT.md) designed for this game.' } },
       { key: 'architecture-verify', title: 'Verify plan and manifest', type: 'verify', dependsOn: ['architecture'], params: { checks: [
         { kind: 'json', file: 'docs/task-plan.json', nonEmptyArray: 'tasks' },
         { kind: 'json', file: 'docs/asset-manifest.json', nonEmptyArray: 'assets' },

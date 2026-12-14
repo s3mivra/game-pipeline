@@ -61,11 +61,16 @@ d('end-to-end: concept to release candidate through the HTTP API', () => {
       expect(byKey[k].status, k).toBe('succeeded');
     }
 
-    // Asset stage: real Blender output, reuse of the duplicate manifest entry.
+    // Asset stage: a kit recipe built in-process, real Blender output for presets, reuse of the duplicate manifest entry.
     const project = (await api('get', `/api/projects/${id}`)).body;
     const registry = JSON.parse(await fs.readFile(path.join(project.directory, 'assets', 'registry.json'), 'utf8'));
-    expect(registry.assets.map((a) => [a.name, a.reused])).toEqual([['Cottage', false], ['Pine', false], ['Pine', true]]);
-    expect(await Asset.countDocuments()).toBe(2);
+    expect(registry.assets.map((a) => [a.name, a.reused])).toEqual([['Coin', false], ['Cottage', false], ['Pine', false], ['Pine', true]]);
+    expect(await Asset.countDocuments()).toBe(3);
+    const coin = registry.assets[0];
+    expect(coin.dimensions).toEqual({ x: 2, y: 0.4, z: 2 });
+    expect(coin.files.map((f) => path.extname(f)).sort()).toEqual(['.glb', '.mtl', '.obj', '.png']);
+    const coinAsset = await Asset.findOne({ name: 'Coin' }).lean();
+    expect(coinAsset.generator.params.palette).toEqual({ accent: '#ffd23f' });
     const lib = (await api('get', '/api/assets')).body;
     expect(lib[0].current.triCount).toBeGreaterThan(10);
     expect(lib[0].current.validation.passed).toBe(true);
@@ -91,6 +96,12 @@ d('end-to-end: concept to release candidate through the HTTP API', () => {
     expect(pu.estimate.tasks.find((t) => t.agent === 'game-director').source).toBe('history');
     const est = (await api('get', '/api/usage/estimate?model=haiku&effort=low').expect(200)).body;
     expect(est.tasks.every((t) => t.model === 'haiku' && t.effort === 'low')).toBe(true);
+    expect(est.limits.fiveHour.estimatedPct).toBeGreaterThan(0);
+    const bigger = (await api('get', '/api/usage/estimate?model=haiku&effort=low&mechanics=10&references=4&maxAttempts=3').expect(200)).body;
+    expect(bigger.totals.totalTokens).toBeGreaterThan(est.totals.totalTokens);
+    expect(bigger.worstCase.attempts).toBe(3);
+    const limits = (await api('get', '/api/usage/limits').expect(200)).body;
+    expect(limits.current.fiveHour.utilization).toBeGreaterThan(0);
     await api('get', '/api/usage/estimate?model=--evil').expect(400);
 
     // Builds recorded from real Rojo output.
@@ -107,7 +118,7 @@ d('end-to-end: concept to release candidate through the HTTP API', () => {
     expect((await Build.findOne({ label: 'release-candidate' })).approval).toBeTruthy();
 
     const overview = (await api('get', '/api/overview')).body;
-    expect(overview).toMatchObject({ assets: 2, progress: 100, tasks: { failed: 0 } });
+    expect(overview).toMatchObject({ assets: 3, progress: 100, tasks: { failed: 0 } });
     // Git history holds a checkpoint per task.
     const log = execFileSync('git', ['log', '--oneline'], { cwd: project.directory }).toString();
     expect(log).toMatch(/unit-tests: Unit tests/);

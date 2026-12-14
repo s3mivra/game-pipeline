@@ -180,7 +180,7 @@ d('claude runner (stub CLI speaking stream-json)', () => {
     expect(run.usage).toMatchObject({ inputTokens: 1000, outputTokens: 200, cacheReadTokens: 5000, cacheCreationTokens: 300 });
     expect(run.costUsd).toBe(0.05);
     expect(run.args.find((a) => a.startsWith('<prompt'))).toBeTruthy();
-    expect((await fs.readFile(run.logFile, 'utf8')).split('\n').filter(Boolean).length).toBe(3);
+    expect((await fs.readFile(run.logFile, 'utf8')).split('\n').filter(Boolean).length).toBe(4);
     await expect(fs.access(path.join(p.directory, 'docs', 'GDD.md'))).resolves.toBeUndefined();
   });
 

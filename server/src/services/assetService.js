@@ -7,11 +7,29 @@ import { runCommand } from '../lib/safeSpawn.js';
 import { AppError } from '../lib/errors.js';
 import { slugify, resolveInside } from '../lib/paths.js';
 import { logActivity } from './events.js';
+import { generateKit, parseKit } from '../lib/kit/index.js';
 
 export const GENERATOR_CATEGORY = {
   building: 'buildings', tree: 'nature', rock: 'nature', bush: 'nature', table: 'furniture', chair: 'furniture',
   sword: 'weapons', barrel: 'props', crate: 'props', fence: 'environment', lamp: 'decorations', character: 'characters',
+  kit: 'props',
 };
+
+/**
+ * Normalises a manifest entry. A kit asset can be written `{ name, kit: "<recipe>", category, palette }`
+ * or `{ name, generator: "kit", params: { recipe, palette } }`. A manifest-wide palette fills slots the asset leaves out.
+ */
+export function normalizeSpec(spec, sharedPalette = {}) {
+  if (typeof spec?.kit === 'string') {
+    const { kit, palette, ...rest } = spec;
+    return normalizeSpec({ ...rest, generator: 'kit', params: { recipe: kit, ...(palette ? { palette } : {}) } }, sharedPalette);
+  }
+  if (spec?.generator === 'kit') {
+    const palette = { ...sharedPalette, ...(spec.params?.palette ?? {}) };
+    return { ...spec, params: { recipe: String(spec.params?.recipe ?? ''), ...(Object.keys(palette).length ? { palette } : {}) } };
+  }
+  return spec;
+}
 
 export function stableStringify(v) {
   if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
@@ -43,6 +61,15 @@ export function createAssetService(config, settings) {
   }
 
   async function runGenerator({ generator, params, outDir, name, maxTris, signal }) {
+    if (generator === 'kit') {
+      signal?.throwIfAborted();
+      try {
+        return await generateKit({ recipe: params.recipe, palette: params.palette, outDir, name, maxTris });
+      } catch (err) {
+        if (err.code === 'KIT_SYNTAX') throw Object.assign(new Error(`Kit recipe for ${name}: ${err.message}`), { code: 'ASSET_INVALID' });
+        throw err;
+      }
+    }
     await fs.mkdir(path.dirname(outDir), { recursive: true });
     const paramsFile = `${outDir}.params.json`;
     await fs.writeFile(paramsFile, JSON.stringify(params ?? {}));
@@ -64,7 +91,7 @@ export function createAssetService(config, settings) {
       asset: asset._id, version: versionNo, sourceFile: rel(report.sourceFile), previewFile: rel(report.previewFile), collisionFile: rel(report.collisionFile),
       exportFiles: report.exportFiles.map((f) => ({ format: f.format, bytes: f.bytes, path: rel(f.path) })),
       blenderVersion: report.blenderVersion, dimensions: report.dimensions, polyCount: report.polyCount, triCount: report.triCount,
-      materials: report.materials, validation: report.validation, notes,
+      materials: report.materials, validation: report.validation, stats: report.stats, notes,
     });
   }
 
@@ -97,6 +124,9 @@ export function createAssetService(config, settings) {
       if (!GENERATOR_CATEGORY[generator]) throw AppError.badRequest(`Unknown generator ${generator}`);
       const cat = category ?? GENERATOR_CATEGORY[generator];
       if (!ASSET_CATEGORIES.includes(cat)) throw AppError.badRequest('Invalid category');
+      if (generator === 'kit') {
+        try { parseKit(params.recipe); } catch (err) { throw AppError.badRequest(`Kit recipe: ${err.message}`); }
+      }
       const dup = await this.findDuplicate(generator, params);
       if (dup) {
         if (projectId) await Asset.updateOne({ _id: dup._id }, { $addToSet: { projects: projectId } });
@@ -105,7 +135,8 @@ export function createAssetService(config, settings) {
       const fingerprint = fingerprintOf(generator, params);
       const assetId = `${slugify(name)}-${fingerprint.slice(0, 8)}`;
       const outDir = resolveInside(config.assetLibraryRoot, path.join(assetId, 'v1'));
-      const report = await withBlenderLock(`gen:${assetId}`, () => runGenerator({ generator, params, outDir, name: slugify(name), maxTris, signal }));
+      const run = () => runGenerator({ generator, params, outDir, name: slugify(name), maxTris, signal });
+      const report = generator === 'kit' ? await run() : await withBlenderLock(`gen:${assetId}`, run);
       if (!report.validation.passed) throw Object.assign(new Error(`Asset failed validation: ${report.validation.issues.join('; ')}`), { code: 'ASSET_INVALID' });
       const asset = await Asset.create({ assetId, name, category: cat, description, tags, generator: { name: generator, params }, fingerprint, currentVersion: 1, projects: projectId ? [projectId] : [] });
       await createVersion(asset, report, 1, 'generated');
@@ -120,7 +151,8 @@ export function createAssetService(config, settings) {
       const next = asset.currentVersion + 1;
       const merged = { ...(asset.generator?.params ?? {}), ...(params ?? {}) };
       const outDir = resolveInside(config.assetLibraryRoot, path.join(assetId, `v${next}`));
-      const report = await withBlenderLock(`ver:${assetId}`, () => runGenerator({ generator: asset.generator.name, params: merged, outDir, name: slugify(asset.name), maxTris }));
+      const run = () => runGenerator({ generator: asset.generator.name, params: merged, outDir, name: slugify(asset.name), maxTris });
+      const report = asset.generator.name === 'kit' ? await run() : await withBlenderLock(`ver:${assetId}`, run);
       if (!report.validation.passed) throw AppError.badRequest(`New version failed validation: ${report.validation.issues.join('; ')}`);
       await createVersion(asset, report, next, notes);
       asset.currentVersion = next;
@@ -143,7 +175,9 @@ export function createAssetService(config, settings) {
     async generateForProject({ project, task, signal, specs }) {
       if (!specs.length) {
         const manifest = JSON.parse(await fs.readFile(path.join(project.directory, 'docs', 'asset-manifest.json'), 'utf8'));
-        specs = (manifest.assets ?? []).filter((a) => GENERATOR_CATEGORY[a.generator]);
+        specs = (manifest.assets ?? []).map((a) => normalizeSpec(a, manifest.palette)).filter((a) => GENERATOR_CATEGORY[a.generator]);
+      } else {
+        specs = specs.map((s) => normalizeSpec(s));
       }
       if (!specs.length) throw Object.assign(new Error('Asset manifest contains no generatable assets'), { code: 'NO_ASSETS' });
       const entries = [];
