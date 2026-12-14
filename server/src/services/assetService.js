@@ -8,6 +8,7 @@ import { AppError } from '../lib/errors.js';
 import { slugify, resolveInside } from '../lib/paths.js';
 import { logActivity } from './events.js';
 import { generateKit, parseKit } from '../lib/kit/index.js';
+import { contactSheet } from '../lib/kit/sheet.js';
 
 export const GENERATOR_CATEGORY = {
   building: 'buildings', tree: 'nature', rock: 'nature', bush: 'nature', table: 'furniture', chair: 'furniture',
@@ -37,6 +38,29 @@ export function stableStringify(v) {
   return JSON.stringify(v);
 }
 export const fingerprintOf = (generator, params) => crypto.createHash('sha256').update(`${generator}:${stableStringify(params ?? {})}`).digest('hex');
+
+/** One numbered image of every asset plus an index, for the look-review step. */
+async function writeContactSheet(dir, entries) {
+  const previews = await Promise.all(entries.map(async (e) => {
+    const png = e.files.find((f) => f.endsWith('.png'));
+    return png ? fs.readFile(path.join(dir, png)).catch(() => null) : null;
+  }));
+  await fs.writeFile(path.join(dir, 'assets', 'preview', 'contact-sheet.png'), contactSheet(previews));
+  const d = (e) => (e.dimensions ? `${e.dimensions.x} x ${e.dimensions.y} x ${e.dimensions.z}` : '?');
+  const lines = [
+    '# Asset contact sheet',
+    '',
+    'Image: `assets/preview/contact-sheet.png`. Tiles are numbered left to right, top to bottom. Each tile shows the asset',
+    'next to a grey 5-stud player figure on a stud grid (1-stud lines, or 4-stud lines for big assets), so size can be judged.',
+    'Dimensions are width x depth x height in studs (kit assets) or metres (Blender presets).',
+    '',
+    '| # | Asset | Triangles | Size | Reused |',
+    '|---|---|---|---|---|',
+    ...entries.map((e, i) => `| ${i + 1} | ${e.name} | ${e.triCount} | ${d(e)} | ${e.reused ? 'yes' : 'no'} |`),
+    '',
+  ];
+  await fs.writeFile(path.join(dir, 'assets', 'preview', 'CONTACT_SHEET.md'), lines.join('\n'));
+}
 
 export function createAssetService(config, settings) {
   const script = path.join(config.studioRoot, 'blender', 'semivra_generate.py');
@@ -196,6 +220,7 @@ export function createAssetService(config, settings) {
         entries.push({ assetId: asset.assetId, name: asset.name, version: asset.currentVersion, reused, triCount: v.triCount, dimensions: v.dimensions, files: copied });
       }
       await fs.writeFile(path.join(project.directory, 'assets', 'registry.json'), JSON.stringify({ generatedAt: new Date().toISOString(), task: task?.key, assets: entries }, null, 2));
+      await writeContactSheet(project.directory, entries);
       return { result: { generated: entries.filter((e) => !e.reused).length, reused: entries.filter((e) => e.reused).length } };
     },
   };

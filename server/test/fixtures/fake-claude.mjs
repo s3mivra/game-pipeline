@@ -23,6 +23,7 @@ if (mode === 'crash') { process.stderr.write('simulated crash\n'); process.exit(
 
 const GDD = ['Overview', 'Core Gameplay Loop', 'Player Progression', 'Game Mechanics', 'World Design', 'UI Requirements', 'Technical Requirements', 'Asset Requirements', 'Development Roadmap'];
 const files = {
+  'asset-review': () => write('reports/asset-review.md', '# Asset review\n\nNo changes: the set matches the GDD.\n'),
   gdd: () => write('docs/GDD.md', `# GDD\n\n${GDD.map((s) => `## ${s}\n\nContent for ${s}.\n`).join('\n')}`),
   architecture: () => {
     write('docs/ARCHITECTURE.md', '# Architecture\n\n## Systems\nx\n## Networking and Remotes\nx\n## Data Persistence\nx\n## Performance Budgets\nx\n');

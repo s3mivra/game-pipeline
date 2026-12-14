@@ -15,7 +15,14 @@ export const KIT_VERSION = 'kit-1';
  */
 export async function generateKit({ recipe, palette, outDir, name, maxTris = 2000, preview = true }) {
   const t0 = process.hrtime.bigint();
-  const built = buildKit(recipe, { palette });
+  // Over budget: rebuild with less round detail instead of failing (saves an agent retry).
+  let built = buildKit(recipe, { palette });
+  const full = built.tris;
+  for (const quality of [0.75, 0.5, 0.35]) {
+    if (built.tris <= maxTris) break;
+    built = buildKit(recipe, { palette, quality });
+    built.warnings.push(`detail reduced to ${Math.round(quality * 100)}% to fit the ${maxTris}-triangle budget (${full} -> ${built.tris} triangles)`);
+  }
   const issues = [];
   if (built.tris > maxTris) issues.push(`${built.tris} triangles exceeds the budget of ${maxTris}`);
   const [sx, sy, sz] = built.bounds.size;

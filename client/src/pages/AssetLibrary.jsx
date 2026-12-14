@@ -17,16 +17,17 @@ function parseParams(text) {
 }
 
 const KIT_EXAMPLES = {
-  Coin: 'cyl(1, .25, 20) | bevel(.06) | rot(90,0,0) | color(gold)\n+ star(5, .55, .25, .1) | rot(90,0,0) | move(0,0,.15) | color(yellow) | mirror(z)',
-  Platform: 'box(8, 1.2, 8) | bevel(.25) | color(grass)\n+ box(7.6, 1.6, 7.6) | move(0,-1.3,0) | color(dirt)\n+ cone(3.2, .6, 3, 7) | rot(180,0,0) | move(0,-3.6,0) | color(stone) | jitter(.25, 4)',
-  'Finish arch': 'cyl(4, .6, 24) | bevel(.15) | color(white)\n+ cyl(3.3, .2, 24) | move(0,.35,0) | color(green)\n+ box(.6, 6, .6) | bevel(.1) | move(-3.4,3.3,0) | color(red) | mirror(x)\n+ box(7.4, .8, .8) | bevel(.15) | move(0,6.6,0) | color(red)',
-  Rock: 'sphere(1.5, 1) | scale(1.3,.8,1) | jitter(.25, 7) | color(stone)',
+  Coin: 'coin(1)',
+  Checkpoint: 'checkpoint(3)',
+  'Start island': 'floating_island(8) + spawn_pad(3) | move(0,1,0)',
+  Hazard: 'spinner(9) + spike_strip(4) | move(0,0,4)',
+  Custom: 'cyl(1, .25, 20) | bevel(.06) | rot(90,0,0) | color(gold)\n+ star(5, .55, .25, .1) | rot(90,0,0) | move(0,0,.15) | color(accent) | mirror(z)',
 };
-const KIT_HINT = 'Shapes: box(w,h,d) cyl(r,h,seg) cone(r1,r2,h,seg) prism(n,r,h) sphere(r,detail) torus(R,r) wedge(w,h,d) star(n,rOut,rIn,h). Changes: | move | rot | scale | color(slot or #hex) | bevel | array | ring | mirror | jitter. Join parts with +. Studs, Y up.';
+const KIT_HINT = 'Prefabs: coin gem heart key star_pickup trophy chest platform floating_island checkpoint spawn_pad finish_arch jump_pad ramp stairs pillar wall door fence bridge spike spike_strip spinner hazard_block lava_pool tree_round tree_pine bush rock flower cloud crate barrel lamp_post sign flag mushroom vase potion torch bench well portal, e.g. coin(1). Shapes: lathe(seg, r,y, ...) capsule(r,h) box(w,h,d) cyl(r,h,seg) cone(r1,r2,h,seg) prism(n,r,h) sphere(r,detail) torus(R,r) wedge(w,h,d) star(n,rOut,rIn,h). Changes: | move | rot | scale | color(slot or #hex) | bevel | array | ring | mirror | jitter. Join parts with +. Studs, Y up.';
 
 function parsePalette(text) {
   const v = parseParams(text);
-  for (const [k, c] of Object.entries(v)) if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`Palette "${k}" must be "#rrggbb"`);
+  for (const [k, c] of Object.entries(v)) if (typeof c !== 'string' || !(k === 'theme' ? /^[a-z]+$/.test(c) : /^#[0-9a-f]{6}$/i.test(c))) throw new Error(k === 'theme' ? 'theme must be a theme name' : `Palette "${k}" must be "#rrggbb"`);
   return v;
 }
 
@@ -98,7 +99,7 @@ function GenerateForm({ onDone }) {
             {Object.keys(KIT_EXAMPLES).map((k) => <button key={k} type="button" onClick={() => setF((s) => ({ ...s, recipe: KIT_EXAMPLES[k], name: s.name || k }))} className="rounded border border-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400 hover:border-neutral-600 hover:text-white">{k}</button>)}
           </div>
           <Field label="Recipe" hint={KIT_HINT}><textarea rows={6} spellCheck={false} className={`${inputCls} font-mono text-[11px]`} value={f.recipe} onChange={set('recipe')} /></Field>
-          <Field label="Palette (JSON, optional)" hint='Overrides or adds colour slots, e.g. { "gold": "#ffcc33", "accent": "#ff5a4e" }'><input className={`${inputCls} font-mono`} value={f.palette} onChange={set('palette')} placeholder='{ "accent": "#ff5a4e" }' /></Field>
+          <Field label="Palette (JSON, optional)" hint='Theme and colours, e.g. { "theme": "candy", "accent": "#ff5a4e" }. Themes: classic candy forest desert snow lava scifi spooky ocean'><input className={`${inputCls} font-mono`} value={f.palette} onChange={set('palette')} placeholder='{ "theme": "candy" }' /></Field>
           <KitPreview p={kit} />
         </>
       ) : (

@@ -57,18 +57,25 @@ d('end-to-end: concept to release candidate through the HTTP API', () => {
     expect(pipe.stages.map((st) => st.status)).toEqual([...Array(8).fill('completed'), 'running']);
     const byKey = Object.fromEntries(pipe.stages.flatMap((st) => st.tasks).map((t) => [t.key, t]));
     expect(byKey.playtest.status).toBe('skipped'); // run-in-roblox / Studio not available here: reported, not faked
-    for (const k of ['gdd', 'gdd-verify', 'architecture', 'generate-assets', 'environment', 'gameplay', 'ui', 'rojo-build', 'lint', 'format', 'unit-tests', 'qa-report', 'optimization', 'release-build', 'release-docs']) {
+    for (const k of ['gdd', 'gdd-verify', 'architecture', 'generate-assets', 'asset-review', 'rebuild-assets', 'environment', 'gameplay', 'ui', 'rojo-build', 'lint', 'format', 'unit-tests', 'qa-report', 'optimization', 'release-build', 'release-docs']) {
       expect(byKey[k].status, k).toBe('succeeded');
     }
 
     // Asset stage: a kit recipe built in-process, real Blender output for presets, reuse of the duplicate manifest entry.
     const project = (await api('get', `/api/projects/${id}`)).body;
     const registry = JSON.parse(await fs.readFile(path.join(project.directory, 'assets', 'registry.json'), 'utf8'));
-    expect(registry.assets.map((a) => [a.name, a.reused])).toEqual([['Coin', false], ['Cottage', false], ['Pine', false], ['Pine', true]]);
+    expect(registry.assets.map((a) => a.name)).toEqual(['Coin', 'Cottage', 'Pine', 'Pine']);
     expect(await Asset.countDocuments()).toBe(3);
     const coin = registry.assets[0];
     expect(coin.dimensions).toEqual({ x: 2, y: 0.4, z: 2 });
     expect(coin.files.map((f) => path.extname(f)).sort()).toEqual(['.glb', '.mtl', '.obj', '.png']);
+    // Contact sheet for the review step: one numbered image + index, rebuilt after review (assets reused, not regenerated).
+    const sheet = await fs.readFile(path.join(project.directory, 'assets/preview/contact-sheet.png'));
+    expect(sheet.subarray(1, 4).toString()).toBe('PNG');
+    expect(await fs.readFile(path.join(project.directory, 'assets/preview/CONTACT_SHEET.md'), 'utf8')).toMatch(/\| 1 \| Coin \|/);
+    expect(registry.task).toBe('rebuild-assets');
+    expect(registry.assets.every((a) => a.reused)).toBe(true);
+    expect(await fs.readFile(path.join(project.directory, 'reports/asset-review.md'), 'utf8')).toMatch(/No changes/);
     const coinAsset = await Asset.findOne({ name: 'Coin' }).lean();
     expect(coinAsset.generator.params.palette).toEqual({ accent: '#ffd23f' });
     const lib = (await api('get', '/api/assets')).body;

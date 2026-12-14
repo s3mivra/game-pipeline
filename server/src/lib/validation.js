@@ -31,13 +31,13 @@ export const AssetGenerate = z.object({
   description: text(2000).optional(),
   category: z.enum(ASSET_CATEGORIES).optional(),
   tags: z.array(text(40).min(1)).max(20).default([]),
-  params: z.record(z.string().max(40), z.union([z.number(), z.string().max(6000), z.boolean(), z.array(z.number()).max(4), z.record(z.string().max(40), z.union([z.array(z.number().min(0).max(1)).length(3), z.string().regex(/^#[0-9a-fA-F]{6}$/)]))])).default({}),
+  params: z.record(z.string().max(40), z.union([z.number(), z.string().max(6000), z.boolean(), z.array(z.number()).max(4), z.record(z.string().max(40), z.union([z.array(z.number().min(0).max(1)).length(3), z.string().regex(/^(#[0-9a-fA-F]{6}|[a-z][a-z0-9_]{0,19})$/, 'Use "#rrggbb" (or a theme name for "theme")')]))])).default({}),
   maxTris: z.number().int().min(50).max(20000).default(2000),
 }).strict().refine((b) => b.generator !== 'kit' || typeof b.params.recipe === 'string', { message: 'A kit asset needs params.recipe', path: ['params', 'recipe'] });
 
 export const KitPreview = z.object({
   recipe: z.string().max(6000),
-  palette: z.record(z.string().max(40), z.string().regex(/^#[0-9a-fA-F]{6}$/)).optional(),
+  palette: z.record(z.string().max(40), z.string().regex(/^(#[0-9a-fA-F]{6}|[a-z][a-z0-9_]{0,19})$/, 'Use "#rrggbb" (or a theme name for "theme")')).optional(),
 }).strict();
 
 export const AssetNewVersion = z.object({ params: AssetGenerate.shape.params.optional(), notes: text(500).optional() }).strict();

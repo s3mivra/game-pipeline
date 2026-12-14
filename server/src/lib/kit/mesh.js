@@ -1,4 +1,5 @@
 import { parseKit, KitError, LIMITS } from './parse.js';
+import { bakeColors } from './bake.js';
 
 /**
  * Builds a parsed kit recipe into a list of flat-shaded polygon faces.
@@ -11,19 +12,60 @@ export const DEFAULT_PALETTE = Object.freeze({
   sand: '#e3cf98', water: '#3f8fd6', ice: '#bfe6f5', gold: '#f2c230', silver: '#c9ccd1', metal: '#9aa0a8',
   red: '#e0483e', orange: '#f08a2c', yellow: '#f5d73b', green: '#4bbf5a', blue: '#3b7fe0', purple: '#8e5ad6', pink: '#f07fb0',
   skin: '#f2c39b', cloth: '#2d64bd', light: '#fff0a8', glass: '#9cc7e6', roof: '#a0372c', wall: '#e8dcc0',
+  // Semantic slots used by prefabs; a theme or the game palette sets these.
+  primary: '#3b7fe0', secondary: '#e0483e', accent: '#f5d73b', trim: '#f2f2ee', base: '#5cb85c', under: '#8b6b47',
 });
+
+/** Whole-game looks. A theme sets the semantic slots and tints the materials; explicit slots still win. */
+export const THEMES = Object.freeze({
+  classic: {},
+  candy: { primary: '#ff6fb5', secondary: '#7b5cff', accent: '#ffd84a', trim: '#fff4fb', base: '#ffb3d9', under: '#c98bff', leaf: '#7fe0a8', wood: '#d98c5f', stone: '#c9b6e8', metal: '#e6e0f5' },
+  forest: { primary: '#4f8f3a', secondary: '#c0582f', accent: '#e8c547', trim: '#efe6cf', base: '#6aa84f', under: '#6b4a2b', leaf: '#3f7f3a', wood: '#7a4e2a', stone: '#7d8078' },
+  desert: { primary: '#d9822b', secondary: '#a8452a', accent: '#3fb5a8', trim: '#f4e4c1', base: '#e8c98a', under: '#b9874f', leaf: '#8aa64a', wood: '#a0683b', stone: '#c7a27a' },
+  snow: { primary: '#4aa3df', secondary: '#d64b5b', accent: '#ffd166', trim: '#ffffff', base: '#eef6fb', under: '#9bb7c9', leaf: '#2f6b55', wood: '#6e4b35', stone: '#a9b7c2', metal: '#c9d6df' },
+  lava: { primary: '#ff6a1a', secondary: '#c41e1e', accent: '#ffcc33', trim: '#3a3433', base: '#4a403d', under: '#2a2322', stone: '#55504d', stone_dark: '#2f2b2a', metal: '#8a8480', leaf: '#5a6b3a' },
+  scifi: { primary: '#22d3ee', secondary: '#a855f7', accent: '#f0f046', trim: '#e5e7eb', base: '#4b5563', under: '#1f2937', metal: '#9ca3af', stone: '#6b7280', light: '#a5f3fc', glass: '#67e8f9' },
+  spooky: { primary: '#8b5cf6', secondary: '#f97316', accent: '#a3e635', trim: '#d6d3d1', base: '#3f4a3a', under: '#2b2523', leaf: '#3b4d2f', wood: '#4a3526', stone: '#5c5a63', light: '#d9f99d' },
+  ocean: { primary: '#0ea5e9', secondary: '#f97362', accent: '#fde047', trim: '#f8fafc', base: '#f2d9a6', under: '#c7a46a', water: '#2a9bd6', leaf: '#2fae7d', stone: '#9db4bf' },
+});
+
+// ---------- colour helpers ----------
+function toHsl([r, g, b]) {
+  const max = Math.max(r, g, b); const min = Math.min(r, g, b); const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min; const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function fromHsl([h, s, l]) {
+  if (!s) return [l, l, l];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s; const p = 2 * l - q;
+  const f = (t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+}
+const toHex = (rgb) => `#${rgb.map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, '0')).join('')}`;
+/** Darker shade: lower lightness, slightly richer, hue nudged toward blue for nicer shadows. */
+const shade = (hex, dl) => { const [h, s, l] = toHsl(hexToRgb(hex)); return toHex(fromHsl([dl < 0 ? h + 0.015 : h - 0.01, Math.min(1, s * (dl < 0 ? 1.08 : 0.9)), Math.min(0.96, Math.max(0.05, l + dl))])); };
 
 const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function resolvePalette(custom = {}) {
-  const pal = { ...DEFAULT_PALETTE };
   const warnings = [];
-  for (const [k, v] of Object.entries(custom ?? {})) {
+  const { theme, ...slots } = custom ?? {};
+  if (theme != null && !THEMES[theme]) warnings.push(`theme "${theme}" unknown; use one of: ${Object.keys(THEMES).join(', ')}`);
+  const pal = { ...DEFAULT_PALETTE, ...(THEMES[theme] ?? {}) };
+  for (const [k, v] of Object.entries(slots)) {
     if (!/^[a-z_][a-z0-9_]{0,31}$/i.test(k)) { warnings.push(`palette slot "${k}" ignored: invalid name`); continue; }
     if (typeof v === 'string' && HEX.test(v)) pal[k] = v.toLowerCase();
     else if (Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && x >= 0 && x <= 1)) pal[k] = `#${v.map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('')}`;
     else warnings.push(`palette slot "${k}" ignored: use "#rrggbb"`);
+  }
+  // Every slot gets matching _dark and _light shades unless set explicitly.
+  for (const k of Object.keys(pal)) {
+    if (/_(dark|light)$/.test(k)) continue;
+    if (!slots[`${k}_dark`]) pal[`${k}_dark`] = slots[`${k}_dark`] ?? (k in DEFAULT_PALETTE && `${k}_dark` in DEFAULT_PALETTE && !(theme && THEMES[theme]?.[k]) && !slots[k] ? DEFAULT_PALETTE[`${k}_dark`] : shade(pal[k], -0.14));
+    if (!slots[`${k}_light`]) pal[`${k}_light`] = shade(pal[k], 0.14);
   }
   return { palette: pal, warnings };
 }
@@ -157,6 +199,33 @@ function wedge(w, h, d) {
   return [[A, D, C, B], [D, E, F, C], [A, B, F, E], [A, E, D], [B, C, F]];
 }
 
+/** Surface of revolution: rings at each (radius, y), apexes where radius is 0, caps at open ends. */
+function lathe(seg, pts) {
+  const prof = regular(seg, 1);
+  const rings = pts.map(([r, y]) => (r <= 1e-6 ? { apex: [0, y, 0] } : prof.map((p) => [p[0] * r, y, p[1] * r])));
+  const faces = [];
+  for (let k = 0; k + 1 < rings.length; k += 1) {
+    const A = rings[k]; const B = rings[k + 1];
+    for (let i = 0; i < seg; i += 1) {
+      const j = (i + 1) % seg;
+      if (A.apex && B.apex) break;
+      if (A.apex) faces.push([A.apex, B[j], B[i]]);
+      else if (B.apex) faces.push([A[i], A[j], B.apex]);
+      else faces.push([A[i], A[j], B[j], B[i]]);
+    }
+  }
+  if (!rings[0].apex) faces.push([...rings[0]].reverse());
+  if (!rings.at(-1).apex) faces.push(rings.at(-1));
+  return faces;
+}
+
+function capsulePoints(r, h) {
+  const pts = [];
+  for (let i = 0; i <= 4; i += 1) { const a = (-90 + i * 22.5) * Math.PI / 180; pts.push([r * Math.cos(a), -h / 2 + r * Math.sin(a)]); }
+  for (let i = 0; i <= 4; i += 1) { const a = (i * 22.5) * Math.PI / 180; pts.push([r * Math.cos(a), h / 2 + r * Math.sin(a)]); }
+  return pts;
+}
+
 function starProfile(points, ro, ri) {
   const n = points * 2;
   return Array.from({ length: n }, (_, i) => { const a = Math.PI / 2 + (i / n) * Math.PI * 2; const r = i % 2 ? ri : ro; return [r * Math.cos(a), -r * Math.sin(a)]; });
@@ -169,19 +238,28 @@ const clampInt = (v, lo, hi, name) => {
 };
 const positive = (v, name) => { if (!(v > 0)) throw new KitError(`${name} must be greater than 0`); return v; };
 
-function buildShape(shape, a, bevel) {
+function buildShape(shape, a, bevel, quality = 1) {
+  // Lower quality trims round detail (segments, sphere subdivision) but never below a readable minimum.
+  const seg = (v, name) => { const s = clampInt(v, 3, LIMITS.segments, name); return quality >= 1 ? s : Math.max(Math.min(s, 6), Math.round(s * quality)); };
+  const det = (v) => { const d = clampInt(v, 0, LIMITS.detail, 'detail'); return quality >= 1 ? d : Math.max(0, d - (quality < 0.6 ? 2 : 1)); };
   switch (shape) {
     case 'box': {
       const [w, h, d] = a.map((x, i) => positive(x, ['width', 'height', 'depth'][i]));
       const prof = bevel > 0 ? chamferCorners(rect(w, d), bevel) : rect(w, d);
       return extrude(prof, h, bevel);
     }
-    case 'cyl': return extrude(regular(clampInt(a[2] ?? 16, 3, LIMITS.segments, 'segments'), positive(a[0], 'radius')), positive(a[1], 'height'), bevel);
+    case 'cyl': return extrude(regular(seg(a[2] ?? 16, 'segments'), positive(a[0], 'radius')), positive(a[1], 'height'), bevel);
     case 'prism': return extrude(regular(clampInt(a[0], 3, LIMITS.segments, 'sides'), positive(a[1], 'radius'), Math.PI / 2), positive(a[2], 'height'), bevel);
-    case 'cone': if (a[0] < 0 || a[1] < 0 || (a[0] === 0 && a[1] === 0)) throw new KitError('cone radii must be >= 0 and not both 0'); return cone(a[0], a[1], positive(a[2], 'height'), clampInt(a[3] ?? 16, 3, LIMITS.segments, 'segments'));
-    case 'sphere': return icosphere(positive(a[0], 'radius'), clampInt(a[1] ?? 1, 0, LIMITS.detail, 'detail'));
-    case 'torus': return torus(positive(a[0], 'ring radius'), positive(a[1], 'tube radius'), clampInt(a[2] ?? 16, 3, LIMITS.segments, 'segments'), clampInt(a[3] ?? 8, 3, LIMITS.segments, 'tube'));
+    case 'cone': if (a[0] < 0 || a[1] < 0 || (a[0] === 0 && a[1] === 0)) throw new KitError('cone radii must be >= 0 and not both 0'); return cone(a[0], a[1], positive(a[2], 'height'), seg(a[3] ?? 16, 'segments'));
+    case 'sphere': return icosphere(positive(a[0], 'radius'), det(a[1] ?? 1));
+    case 'torus': return torus(positive(a[0], 'ring radius'), positive(a[1], 'tube radius'), seg(a[2] ?? 16, 'segments'), Math.max(3, Math.round(clampInt(a[3] ?? 8, 3, LIMITS.segments, 'tube') * Math.min(1, quality + 0.2))));
     case 'wedge': return wedge(positive(a[0], 'width'), positive(a[1], 'height'), positive(a[2], 'depth'));
+    case 'lathe': {
+      if ((a.length - 1) % 2) throw new KitError('lathe takes segments followed by radius,y pairs');
+      const pts = []; for (let i = 1; i < a.length; i += 2) { if (a[i] < 0) throw new KitError('lathe radii must be >= 0'); pts.push([a[i], a[i + 1]]); }
+      return lathe(seg(a[0], 'segments'), pts);
+    }
+    case 'capsule': return lathe(seg(a[2] ?? 12, 'segments'), capsulePoints(positive(a[0], 'radius'), Math.max(0, a[1])));
     case 'star': return extrude(starProfile(clampInt(a[0], 3, 24, 'points'), positive(a[1], 'outer radius'), positive(a[2], 'inner radius')), positive(a[3], 'height'), 0, { starCaps: true });
     default: throw new KitError(`Unknown shape ${shape}`);
   }
@@ -292,7 +370,7 @@ export const triCount = (faces) => faces.reduce((a, f) => a + f.v.length - 2, 0)
  * @returns {{ faces, bounds: {min,max,size}, tris, warnings: string[], stats }}
  *   The mesh is moved so its pivot is the bottom centre: x and z centred, lowest point at y = 0.
  */
-export function buildKit(recipe, { palette: customPalette } = {}) {
+export function buildKit(recipe, { palette: customPalette, quality = 1, bake = true } = {}) {
   const { palette, warnings } = resolvePalette(customPalette);
   const { parts } = parseKit(recipe);
   let faces = [];
@@ -303,7 +381,8 @@ export function buildKit(recipe, { palette: customPalette } = {}) {
     const bevel = bevelMod ? bevelMod.args[0] : 0;
     if (bevel < 0) throw new KitError('bevel must be >= 0', bevelMod.pos);
     if (bevel > 0 && !['box', 'cyl', 'prism'].includes(part.shape)) warnings.push(`bevel ignored on ${part.shape} (box, cyl and prism only)`);
-    const built = buildShape(part.shape, part.args, ['box', 'cyl', 'prism'].includes(part.shape) ? bevel : 0).map((v) => ({ v, c: fallback }));
+    const bevelled = ['box', 'cyl', 'prism'].includes(part.shape) && !(quality < 0.5 && part.shape !== 'box');
+    const built = buildShape(part.shape, part.args, bevelled ? bevel : 0, quality).map((v) => ({ v, c: fallback }));
     const done = applyMods(built, part.mods, palette);
     copies += done.length / Math.max(1, built.length);
     faces.push(...done);
@@ -322,5 +401,8 @@ export function buildKit(recipe, { palette: customPalette } = {}) {
   faces = mapFaces(faces, (p) => [p[0] + off[0], p[1] + off[1], p[2] + off[2]]);
   const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const bounds = { min: [-size[0] / 2, 0, -size[2] / 2], max: [size[0] / 2, size[1], size[2] / 2], size };
-  return { faces, bounds, tris: triCount(faces), warnings, stats: { parts: parts.length, culledFaces: cull.culled, degenerateFaces: degenerate, colors: new Set(faces.map((f) => f.c.join())).size } };
+  const t0 = performance.now();
+  if (bake) bakeColors(faces, bounds);
+  const bakeMs = Math.round((performance.now() - t0) * 10) / 10;
+  return { faces, bounds, tris: triCount(faces), warnings, stats: { bakeMs, quality, parts: parts.length, culledFaces: cull.culled, degenerateFaces: degenerate, colors: new Set(faces.map((f) => f.c.join())).size } };
 }

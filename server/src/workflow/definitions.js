@@ -26,10 +26,15 @@ export const ROBLOX_DEFAULT = {
     ] },
     { key: 'assets', name: 'Asset Generation', order: 3, tasks: [
       { key: 'generate-assets', title: 'Generate/reuse Blender assets from manifest', type: 'blender', lock: 'blender', dependsOn: ['architecture-verify'], timeoutMs: 30 * MIN,
-        artifacts: ['assets/registry.json', 'assets/export/*.obj', 'assets/preview/*.png'] },
+        artifacts: ['assets/registry.json', 'assets/export/*.obj', 'assets/preview/*.png', 'assets/preview/contact-sheet.png'] },
+      { key: 'asset-review', title: 'Review the asset set against the GDD', type: 'agent', agent: '3d-asset-artist', dependsOn: ['generate-assets'], timeoutMs: 15 * MIN,
+        artifacts: ['reports/asset-review.md'],
+        params: { prompt: 'Review the generated assets following your instructions: look at assets/preview/contact-sheet.png (index: assets/preview/CONTACT_SHEET.md) against docs/GDD.md, fix docs/asset-manifest.json only where something clearly does not fit, and write reports/asset-review.md.' } },
+      { key: 'rebuild-assets', title: 'Rebuild changed assets after review', type: 'blender', lock: 'blender', dependsOn: ['asset-review'], timeoutMs: 30 * MIN,
+        artifacts: ['assets/registry.json', 'assets/preview/contact-sheet.png'] },
     ] },
     { key: 'environment', name: 'Environment Generation', order: 4, tasks: [
-      { key: 'environment', title: 'Build world layout and world builder', type: 'agent', agent: 'environment-designer', dependsOn: ['generate-assets'], timeoutMs: 25 * MIN,
+      { key: 'environment', title: 'Build world layout and world builder', type: 'agent', agent: 'environment-designer', dependsOn: ['rebuild-assets'], timeoutMs: 25 * MIN,
         artifacts: ['game/src/shared/WorldLayout.luau', 'game/src/server/WorldBuilder.server.luau', 'docs/environment.md'],
         params: { prompt: 'Build the environment for this game following your instructions. Asset registry: assets/registry.json.' } },
     ] },
