@@ -33,9 +33,9 @@ export default function Settings() {
           <Panel title="Agents">
             <div className="space-y-3">
               <Field label="Permission mode" hint="acceptEdits lets agents edit files inside the project; Bash is limited to the per-role allowlist."><select className={inputCls} value={f.agents?.permissionMode ?? 'acceptEdits'} onChange={(e) => setF((s) => ({ ...s, agents: { ...s.agents, permissionMode: e.target.value } }))}><option value="acceptEdits">acceptEdits</option><option value="default">default (edits need pre-approval)</option><option value="plan">plan (read-only)</option></select></Field>
-              <Field label="Default model and effort" hint="Passed to claude --model / --effort. Lower effort and smaller models use less of your plan's limits. Blank lets Claude Code decide."><ModelEffortPicker inheritLabel="Claude Code default" value={{ model: f.agents?.model, effort: f.agents?.effort }} onChange={(v) => setF((s) => ({ ...s, agents: { ...s.agents, ...v } }))} /></Field>
+              <Field label="Model and effort for every role" hint="Overrides the per-role settings below for all agents (a project's own setting still wins). Blank uses the per-role settings. Lower effort and smaller models use less of your plan's limits."><ModelEffortPicker inheritLabel="per role" value={{ model: f.agents?.model, effort: f.agents?.effort }} onChange={(v) => setF((s) => ({ ...s, agents: { ...s.agents, ...v } }))} /></Field>
               <div>
-                <p className="mb-1 text-xs text-neutral-400">Per-role settings (used unless a project sets its own model/effort)</p>
+                <p className="mb-1 text-xs text-neutral-400">Per-role settings (used where the setting above and the project's own are blank)</p>
                 <div className="space-y-1.5">{AGENT_ROLES.map((role) => (
                   <div key={role} className="grid grid-cols-[150px_1fr] items-center gap-2">
                     <span className="font-mono text-[11px] text-neutral-300">{role}</span>

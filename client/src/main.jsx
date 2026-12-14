@@ -20,6 +20,7 @@ const Approvals = page(() => import('./pages/Approvals.jsx'));
 const ActivityLogs = page(() => import('./pages/ActivityLogs.jsx'));
 const Integrations = page(() => import('./pages/Integrations.jsx'));
 const Settings = page(() => import('./pages/Settings.jsx'));
+const Usage = page(() => import('./pages/Usage.jsx'));
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -40,6 +41,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="approvals" element={<Approvals />} />
             <Route path="activity" element={<ActivityLogs />} />
             <Route path="integrations" element={<Integrations />} />
+            <Route path="usage" element={<Usage />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>

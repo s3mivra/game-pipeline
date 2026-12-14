@@ -1,5 +1,7 @@
 import { LIMITS as REF_LIMITS, ACCEPTED_EXTENSIONS, ReferenceLink, ReferenceUploadMeta } from '../services/referenceService.js';
-import { resolveAgentOptions } from '../lib/agentOptions.js';
+import { resolveAgentOptions, ModelId, Effort } from '../lib/agentOptions.js';
+import { estimateProject } from '../lib/usage.js';
+import { z } from 'zod';
 import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -12,7 +14,7 @@ import { AppError } from '../lib/errors.js';
 import { resolveInside } from '../lib/paths.js';
 import { asyncH } from '../middleware/security.js';
 import { parse, objectId, ProjectCreate, ProjectUpdate, AssetGenerate, AssetNewVersion, Decision } from '../lib/validation.js';
-import { getWorkflow } from '../workflow/definitions.js';
+import { getWorkflow, ROBLOX_DEFAULT } from '../workflow/definitions.js';
 import { logActivity } from '../services/events.js';
 import { dbState } from '../db/connect.js';
 
@@ -161,6 +163,58 @@ export function createApiRouter({ config, settings, projects, engine, integratio
     const t = await engine.retryTask(oid(req.params.id));
     await Project.updateOne({ _id: t.project, pipelineStatus: { $in: ['blocked', 'failed'] } }, { pipelineStatus: 'running', status: 'in_production' });
     res.json(t);
+  }));
+
+  // ---------- usage ----------
+  const TOKENS = { $add: [{ $ifNull: ['$usage.inputTokens', 0] }, { $ifNull: ['$usage.outputTokens', 0] }, { $ifNull: ['$usage.cacheReadTokens', 0] }, { $ifNull: ['$usage.cacheCreationTokens', 0] }] };
+  const usageGroup = (id) => ({ $group: {
+    _id: id, runs: { $sum: 1 }, measuredRuns: { $sum: { $cond: [{ $gt: ['$usage', null] }, 1, 0] } },
+    totalTokens: { $sum: TOKENS }, outputTokens: { $sum: { $ifNull: ['$usage.outputTokens', 0] } },
+    cacheReadTokens: { $sum: { $ifNull: ['$usage.cacheReadTokens', 0] } }, costUsd: { $sum: { $ifNull: ['$costUsd', 0] } }, turns: { $sum: { $ifNull: ['$numTurns', 0] } },
+  } });
+  const ENDED = { status: { $in: ['succeeded', 'failed', 'timed_out', 'cancelled'] } };
+
+  /** Per-role averages over successful runs that reported usage: the basis of estimates. */
+  async function roleHistory() {
+    const rows = await AgentRun.aggregate([{ $match: { status: 'succeeded', usage: { $ne: null } } }, usageGroup('$agent')]);
+    return Object.fromEntries(rows.map((r) => [r._id, { runs: r.runs, avgTotalTokens: r.totalTokens / r.runs, avgOutputTokens: r.outputTokens / r.runs, avgCostUsd: r.costUsd / r.runs }]));
+  }
+  const workflowOf = async (p) => (await getWorkflow(p?.workflow?.key ?? 'roblox-default', p?.workflow?.version)) ?? ROBLOX_DEFAULT;
+
+  r.get('/usage', asyncH(async (req, res) => {
+    const days = Math.min(Math.max(Number(req.query.days) || 0, 0), 3650);
+    const match = { ...ENDED, ...(days ? { startedAt: { $gte: new Date(Date.now() - days * 86_400_000) } } : {}) };
+    const [totals, byProject, byRole, byModel, byDay] = await Promise.all([
+      AgentRun.aggregate([{ $match: match }, usageGroup(null)]),
+      AgentRun.aggregate([{ $match: match }, usageGroup('$project'), { $sort: { totalTokens: -1 } }]),
+      AgentRun.aggregate([{ $match: match }, usageGroup('$agent'), { $sort: { totalTokens: -1 } }]),
+      AgentRun.aggregate([{ $match: match }, usageGroup({ $ifNull: ['$model', 'default'] }), { $sort: { totalTokens: -1 } }]),
+      AgentRun.aggregate([{ $match: { ...ENDED, startedAt: { $gte: new Date(Date.now() - 14 * 86_400_000) } } }, usageGroup({ $dateToString: { format: '%Y-%m-%d', date: '$startedAt' } }), { $sort: { _id: 1 } }]),
+    ]);
+    const names = Object.fromEntries((await Project.find({ _id: { $in: byProject.map((x) => x._id) } }, { name: 1 }).lean()).map((p) => [String(p._id), p.name]));
+    const empty = { runs: 0, measuredRuns: 0, totalTokens: 0, outputTokens: 0, cacheReadTokens: 0, costUsd: 0, turns: 0 };
+    res.json({
+      days, totals: totals[0] ?? empty,
+      byProject: byProject.map((x) => ({ ...x, project: x._id, name: names[String(x._id)] ?? '(deleted project)' })),
+      byRole: byRole.map((x) => ({ ...x, role: x._id })), byModel: byModel.map((x) => ({ ...x, model: x._id })), byDay: byDay.map((x) => ({ ...x, day: x._id })),
+    });
+  }));
+
+  // Estimate for a game not created yet, with the model/effort it would get.
+  r.get('/usage/estimate', asyncH(async (req, res) => {
+    const q = parse(z.object({ model: ModelId.optional(), effort: Effort.optional() }), req.query);
+    const project = { production: { agentModel: q.model ?? '', agentEffort: q.effort ?? '' } };
+    res.json(estimateProject({ definition: await workflowOf(null), project, agents: settings.get('agents'), history: await roleHistory() }));
+  }));
+
+  r.get('/projects/:id/usage', asyncH(async (req, res) => {
+    const p = await projects.get(oid(req.params.id));
+    const [actual, byRole] = await Promise.all([
+      AgentRun.aggregate([{ $match: { project: p._id, ...ENDED } }, usageGroup(null)]),
+      AgentRun.aggregate([{ $match: { project: p._id, ...ENDED } }, usageGroup('$agent'), { $sort: { totalTokens: -1 } }]),
+    ]);
+    const estimate = estimateProject({ definition: await workflowOf(p), project: p, agents: settings.get('agents'), history: await roleHistory() });
+    res.json({ actual: actual[0] ?? null, byRole: byRole.map((x) => ({ ...x, role: x._id })), estimate });
   }));
 
   // ---------- agents ----------

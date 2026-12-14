@@ -119,6 +119,9 @@ const AgentRunSchema = new Schema({
   resultText: String,
   costUsd: Number,
   numTurns: Number,
+  usage: { inputTokens: Number, outputTokens: Number, cacheReadTokens: Number, cacheCreationTokens: Number },
+  model: String,
+  effort: String,
   logFile: String,
   error: errorInfo,
 }, opts);

@@ -6,6 +6,7 @@ import { AgentRun } from '../models/index.js';
 import { bus } from '../services/events.js';
 import { resolveAgentOptions } from '../lib/agentOptions.js';
 import { launchSpec } from '../lib/safeSpawn.js';
+import { usageFromResult } from '../lib/usage.js';
 
 export const AGENT_TOOLSETS = {
   base: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'TodoWrite', 'Bash(git status*)', 'Bash(git diff*)', 'Bash(ls*)'],
@@ -38,6 +39,7 @@ export function applyStreamEvent(summary, evt) {
     summary.resultText = typeof evt.result === 'string' ? evt.result : summary.resultText;
     summary.costUsd = evt.total_cost_usd ?? evt.cost_usd ?? summary.costUsd;
     summary.numTurns = evt.num_turns ?? summary.numTurns;
+    summary.usage = usageFromResult(evt.usage) ?? summary.usage;
     summary.gotResult = true;
   }
   if (evt.type === 'assistant' && Array.isArray(evt.message?.content)) {
@@ -68,13 +70,14 @@ export function createClaudeRunner(config, settings) {
   async function run({ project, task, agent, prompt, attempt, signal, timeoutMs, resumeSessionId }) {
     const logDir = path.join(project.directory, 'logs', 'agents');
     await fs.promises.mkdir(logDir, { recursive: true });
+    const opts = resolveAgentOptions({ role: agent, project, agents: settings.get('agents') });
     const args = buildClaudeArgs({
       prompt, agent, resumeSessionId,
       permissionMode: settings.get('agents.permissionMode') ?? 'acceptEdits',
-      ...resolveAgentOptions({ role: agent, project, agents: settings.get('agents') }),
+      ...opts,
     });
     const runDoc = await AgentRun.create({
-      project: project._id, task: task?._id, agent, attempt, status: 'starting', startedAt: new Date(),
+      project: project._id, task: task?._id, agent, attempt, status: 'starting', startedAt: new Date(), model: opts.model, effort: opts.effort,
       args: args.map((a, i) => (args[i - 1] === '-p' ? `<prompt ${a.length} chars>` : a)),
     });
     const logFile = path.join(logDir, `${runDoc._id}.jsonl`);
@@ -139,7 +142,7 @@ export function createClaudeRunner(config, settings) {
     }
     Object.assign(runDoc, {
       status, endedAt: new Date(), exitCode: exit.code, sessionId: summary.sessionId, resultText: (summary.resultText || summary.lastText).slice(0, 20_000),
-      costUsd: summary.costUsd, numTurns: summary.numTurns, error: error ? { ...error, at: new Date() } : undefined,
+      costUsd: summary.costUsd, numTurns: summary.numTurns, usage: summary.usage, error: error ? { ...error, at: new Date() } : undefined,
     });
     await runDoc.save();
     bus.emit('agentRun', { _id: runDoc._id, project: project._id, task: task?._id, agent, status });

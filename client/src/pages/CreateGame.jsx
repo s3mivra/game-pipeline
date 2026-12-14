@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Rocket } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { useAction } from '../lib/hooks.js';
+import { useAction, useApi } from '../lib/hooks.js';
+import { EstimateView } from '../components/Usage.jsx';
 import { TEMPLATES } from '../lib/templates.js';
 import { PageHeader, Panel, Field, Button, ErrorBanner, inputCls } from '../components/ui.jsx';
 import { ModelEffortPicker } from '../components/ModelEffortPicker.jsx';
@@ -20,6 +21,8 @@ export default function CreateGame() {
     mechanics: TEMPLATES.simulator.mechanics.join('\n'), targetAudience: TEMPLATES.simulator.audience,
     mpMode: 'coop', maxPlayers: 12, maxTaskAttempts: 2, agentModel: '', agentEffort: '', maxTriangles: 2000, reuseFirst: true, fbx: true, obj: true, startPipeline: true,
   });
+  const estQs = new URLSearchParams(Object.entries({ model: f.agentModel, effort: f.agentEffort }).filter(([, v]) => v)).toString();
+  const estimate = useApi(`/usage/estimate${estQs ? `?${estQs}` : ''}`);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
   const pickTemplate = (t) => setF((s) => ({ ...s, template: t, genre: TEMPLATES[t].genre || s.genre, mechanics: TEMPLATES[t].mechanics.length ? TEMPLATES[t].mechanics.join('\n') : s.mechanics, targetAudience: TEMPLATES[t].audience || s.targetAudience }));
 
@@ -81,9 +84,12 @@ export default function CreateGame() {
           <Panel title="Production">
             <div className="space-y-3">
               <Field label="Max attempts per task" hint="Bounded retries; failures beyond this block the pipeline"><input type="number" min={1} max={5} className={inputCls} value={f.maxTaskAttempts} onChange={set('maxTaskAttempts')} /></Field>
-              <Field label="Agent model and effort (optional)" hint="Overrides the per-role settings for every agent in this project. Leave blank to use them."><ModelEffortPicker inheritLabel="default" value={{ model: f.agentModel, effort: f.agentEffort }} onChange={(v) => setF((s) => ({ ...s, agentModel: v.model ?? '', agentEffort: v.effort ?? '' }))} /></Field>
+              <Field label="Agent model and effort (optional)" hint="Overrides the global and per-role settings for every agent in this project. Leave blank to use them."><ModelEffortPicker inheritLabel="default" value={{ model: f.agentModel, effort: f.agentEffort }} onChange={(v) => setF((s) => ({ ...s, agentModel: v.model ?? '', agentEffort: v.effort ?? '' }))} /></Field>
               <label className="flex items-center gap-2 text-xs text-neutral-300"><input type="checkbox" checked={f.startPipeline} onChange={set('startPipeline')} /> Start the pipeline immediately</label>
             </div>
+          </Panel>
+          <Panel title="Estimated usage">
+            {estimate.data ? <EstimateView estimate={estimate.data} compact /> : <p className="text-xs text-neutral-500">{estimate.error ? estimate.error.message : 'Estimating…'}</p>}
           </Panel>
           <Panel title="Asset generation">
             <div className="space-y-3">

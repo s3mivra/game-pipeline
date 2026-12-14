@@ -1,12 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { LayoutDashboard, FolderKanban, PlusSquare, Workflow, Bot, Boxes, Mountain, Package, FlaskConical, ScrollText, Plug, Settings, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, FolderKanban, PlusSquare, Workflow, Bot, Boxes, Mountain, Package, FlaskConical, ScrollText, Plug, Settings, ShieldCheck, Gauge } from 'lucide-react';
 import { useApi, useLiveRefresh } from '../lib/hooks.js';
 
 const NAV = [
   ['/', 'Overview', LayoutDashboard], ['/projects', 'Projects', FolderKanban], ['/create', 'Create Game', PlusSquare],
   ['/pipeline', 'Pipeline', Workflow], ['/workforce', 'AI Workforce', Bot], ['/assets', 'Asset Library', Boxes],
   ['/environment', 'Environment Builder', Mountain], ['/builds', 'Build Manager', Package], ['/qa', 'QA and Testing', FlaskConical],
-  ['/approvals', 'Approvals', ShieldCheck], ['/activity', 'Activity Logs', ScrollText], ['/integrations', 'Integrations', Plug], ['/settings', 'Settings', Settings],
+  ['/approvals', 'Approvals', ShieldCheck], ['/activity', 'Activity Logs', ScrollText], ['/integrations', 'Integrations', Plug], ['/usage', 'Usage', Gauge], ['/settings', 'Settings', Settings],
 ];
 
 export function Layout() {

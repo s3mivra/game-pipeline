@@ -62,4 +62,4 @@ if (/check failed/.test(prompt) && fs.existsSync('game/src/shared/Rewards.luau')
   files[key]();
 }
 emit({ type: 'assistant', session_id: sessionId, message: { content: [{ type: 'tool_use', name: 'Write', input: {} }, { type: 'text', text }] } });
-emit({ type: 'result', subtype: 'success', is_error: false, result: `${agent}: ${text}`, session_id: sessionId, total_cost_usd: 0, num_turns: 2 });
+emit({ type: 'result', subtype: 'success', is_error: false, result: `${agent}: ${text}`, session_id: sessionId, total_cost_usd: 0.05, num_turns: 2, usage: { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 5000, cache_creation_input_tokens: 300 } });

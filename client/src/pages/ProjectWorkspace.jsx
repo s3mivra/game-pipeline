@@ -4,6 +4,7 @@ import { FolderOpen, Save } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi, useAction, useLiveRefresh } from '../lib/hooks.js';
 import { fmtTime } from '../lib/format.js';
+import { ProjectUsage } from '../components/Usage.jsx';
 import { PageHeader, Panel, Tabs, Loading, ErrorBanner, StatusBadge, Button, Field, Table, AuthImage, inputCls } from '../components/ui.jsx';
 import { PipelineBoard, PipelineControls } from '../components/PipelineBoard.jsx';
 import { FileBrowser } from '../components/FileBrowser.jsx';
@@ -86,10 +87,11 @@ export default function ProjectWorkspace() {
         subtitle={<span className="font-mono">{p.directory}</span>}
         actions={<>{window.semivra && <Button icon={FolderOpen} onClick={() => openProjectDir(p._id)}>Open folder</Button>}<PipelineControls project={p} onChange={refresh} /></>}
       />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pipeline', label: 'Pipeline' }, { key: 'docs', label: 'Documents' }, { key: 'reports', label: 'Reports' }, { key: 'code', label: 'Game code' }, { key: 'references', label: 'References' }, { key: 'assets', label: 'Assets' }, { key: 'tests', label: 'Tests' }, { key: 'builds', label: 'Builds' }, { key: 'history', label: 'History' }, { key: 'settings', label: 'Settings' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'pipeline', label: 'Pipeline' }, { key: 'docs', label: 'Documents' }, { key: 'reports', label: 'Reports' }, { key: 'code', label: 'Game code' }, { key: 'references', label: 'References' }, { key: 'assets', label: 'Assets' }, { key: 'tests', label: 'Tests' }, { key: 'builds', label: 'Builds' }, { key: 'history', label: 'History' }, { key: 'usage', label: 'Usage' }, { key: 'settings', label: 'Settings' }]} />
       <div className="p-6">
         {notice && <div className="mb-4"><ErrorBanner error={{ message: notice }} onClose={() => setNotice(null)} /></div>}
         {tab === 'pipeline' && <PipelineBoard projectId={id} />}
+        {tab === 'usage' && <ProjectUsage projectId={id} />}
         {tab === 'docs' && <FileBrowser projectId={id} root="docs" />}
         {tab === 'reports' && <FileBrowser projectId={id} root="reports" />}
         {tab === 'code' && <FileBrowser projectId={id} root="game" />}

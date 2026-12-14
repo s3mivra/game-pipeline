@@ -103,11 +103,15 @@ describe('validation schemas', () => {
 
 describe('agent model/effort', async () => {
   const { resolveAgentOptions, ModelId } = await import('../src/lib/agentOptions.js');
-  it('resolves project > role > default, ignoring blanks', () => {
-    const agents = { model: 'sonnet', effort: 'medium', roles: { 'qa-engineer': { model: 'haiku', effort: '' } } };
-    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentEffort: 'high' } }, agents })).toEqual({ model: 'haiku', effort: 'high' });
+  it('resolves project > global > role, ignoring blanks', () => {
+    const roles = { 'qa-engineer': { model: 'haiku', effort: 'low' } };
+    // Global applies to every role, over the role's own setting.
+    const agents = { model: 'sonnet', effort: 'medium', roles };
+    expect(resolveAgentOptions({ role: 'qa-engineer', agents })).toEqual({ model: 'sonnet', effort: 'medium' });
+    expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentEffort: 'high' } }, agents })).toEqual({ model: 'sonnet', effort: 'high' });
     expect(resolveAgentOptions({ role: 'qa-engineer', project: { production: { agentModel: 'opus', agentEffort: '' } }, agents })).toEqual({ model: 'opus', effort: 'medium' });
-    expect(resolveAgentOptions({ role: 'game-director', project: { production: { agentModel: 'opus' } }, agents })).toEqual({ model: 'opus', effort: 'medium' });
+    // Blank global fields fall through to the role.
+    expect(resolveAgentOptions({ role: 'qa-engineer', agents: { model: '', effort: 'high', roles } })).toEqual({ model: 'haiku', effort: 'high' });
     expect(resolveAgentOptions({ role: 'ui-designer', agents: {} })).toEqual({ model: undefined, effort: undefined });
   });
   it('passes --model/--effort only when set', () => {
@@ -130,5 +134,34 @@ describe('settings defaults', () => {
     expect(s.agents.roles['game-director']).toEqual({ model: 'opus', effort: 'medium' });
     expect(s.agents.roles['build-engineer']).toEqual({ model: 'haiku', effort: 'low' });
     expect(Object.keys(s.agents.roles)).toHaveLength(8);
+  });
+});
+
+describe('usage', async () => {
+  const { usageFromResult, totalTokens, estimateProject, BASELINE_PER_TASK } = await import('../src/lib/usage.js');
+  const { ROBLOX_DEFAULT } = await import('../src/workflow/definitions.js');
+  it('reads token usage from a result event', () => {
+    const u = usageFromResult({ input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100 });
+    expect(u).toEqual({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 100, cacheCreationTokens: 0 });
+    expect(totalTokens(u)).toBe(115);
+    expect(usageFromResult(undefined)).toBeUndefined();
+    const s = applyStreamEvent({}, { type: 'result', subtype: 'success', usage: { input_tokens: 1, output_tokens: 2 } });
+    expect(s.usage.outputTokens).toBe(2);
+  });
+  it('estimates from baselines scaled by effort, then from history', () => {
+    const agents = { roles: {} };
+    const med = estimateProject({ definition: ROBLOX_DEFAULT, project: { production: { agentEffort: 'medium' } }, agents });
+    expect(med.basis).toBe('baseline');
+    expect(med.agentRuns).toBe(med.tasks.length);
+    expect(med.tasks.find((t) => t.agent === 'game-director').totalTokens).toBe(BASELINE_PER_TASK['game-director'].totalTokens);
+    const low = estimateProject({ definition: ROBLOX_DEFAULT, project: { production: { agentEffort: 'low' } }, agents });
+    expect(low.totals.totalTokens).toBeLessThan(med.totals.totalTokens);
+    expect(med.repairs.maxRuns).toBeGreaterThan(0);
+    expect(med.low.totalTokens).toBeLessThan(med.totals.totalTokens);
+    expect(med.high.totalTokens).toBeGreaterThan(med.totals.totalTokens);
+    const hist = estimateProject({ definition: ROBLOX_DEFAULT, project: {}, agents, history: { 'game-director': { runs: 3, avgTotalTokens: 1234, avgOutputTokens: 50, avgCostUsd: 0.1 } } });
+    const gd = hist.tasks.find((t) => t.agent === 'game-director');
+    expect(gd).toMatchObject({ source: 'history', basedOnRuns: 3, totalTokens: 1234, costUsd: 0.1 });
+    expect(hist.basis).toBe('mixed');
   });
 });

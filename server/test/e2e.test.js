@@ -81,6 +81,18 @@ d('end-to-end: concept to release candidate through the HTTP API', () => {
     const skippedNote = await api('get', `/api/projects/${id}/file?path=reports/playtest.skipped.md`).expect(200);
     expect(skippedNote.text).toMatch(/not run/);
 
+    // Usage: every agent run reported tokens, and estimates now come from this history.
+    const usage = (await api('get', '/api/usage').expect(200)).body;
+    expect(usage.totals.measuredRuns).toBe(usage.totals.runs);
+    expect(usage.totals.totalTokens).toBe(usage.totals.runs * 6500);
+    expect(usage.byProject.find((x) => x.project === id).name).toBeTruthy();
+    const pu = (await api('get', `/api/projects/${id}/usage`).expect(200)).body;
+    expect(pu.actual.runs).toBeGreaterThan(0);
+    expect(pu.estimate.tasks.find((t) => t.agent === 'game-director').source).toBe('history');
+    const est = (await api('get', '/api/usage/estimate?model=haiku&effort=low').expect(200)).body;
+    expect(est.tasks.every((t) => t.model === 'haiku' && t.effort === 'low')).toBe(true);
+    await api('get', '/api/usage/estimate?model=--evil').expect(400);
+
     // Builds recorded from real Rojo output.
     const builds = await Build.find().sort({ createdAt: 1 }).lean();
     expect(builds.map((b) => [b.label, b.status])).toEqual([['integration', 'succeeded'], ['release-candidate', 'release_candidate']]);
